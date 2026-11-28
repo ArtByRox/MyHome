@@ -1,0 +1,22 @@
+# CasaMea plan reader: a small Cloudflare Worker that reads floor-plan images with a free Workers AI vision model.
+# Deploy:  npx wrangler login   then   npx wrangler deploy
+name = "casamea-plan-reader"
+main = "plan-reader.js"
+compatibility_date = "2026-11-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+# Who may call the reader (your GitHub Pages address). Separate several with commas.
+ALLOWED_ORIGINS = "https://artbyrox.github.io"
+# Plans read per day. Keeps you inside the free Workers AI allowance.
+DAILY_LIMIT = "25"
+# Vision model. Swap it here without touching the code.
+MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
+
+# Optional: a KV namespace makes the daily limit exact. Create one in the dashboard
+# (Storage & Databases → KV), then uncomment and paste its id.
+# [[kv_namespaces]]
+# binding = "USAGE"
+# id = "PASTE_KV_ID_HERE"
