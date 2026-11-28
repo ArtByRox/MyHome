@@ -44,10 +44,12 @@
         <label class="btn primary">📐 Upload floor plan (image or PDF)
           <input type="file" id="planInput" accept="image/*,application/pdf,.pdf" hidden>
         </label>
+        <button class="btn primary" id="btnAI">🤖 Read plan with AI</button>
         <button class="btn tool" id="toolScale">📏 Set scale</button>
         <button class="btn tool" id="toolWall">✏️ Draw walls</button>
         <button class="btn tool" id="toolDoor">🚪 Doors</button>
         <button class="btn tool" id="toolWindow">🪟 Windows</button>
+        <button class="btn tool" id="toolErase">✂️ Erase wall</button>
         <button class="btn" id="btnUndoWall">↶ Undo last wall</button>
         <button class="btn" id="btnRotatePlan" disabled>⟳ 90°</button>
         <button class="btn danger" id="btnDeletePlan" disabled>🗑 Delete</button>
@@ -61,6 +63,12 @@
           <input type="number" id="scaleLen" min="0.1" step="0.01" placeholder="e.g. 4.20"> m
           <button class="btn small primary" id="scaleOk">OK</button>
           <button class="btn small" id="scaleCancel">Cancel</button>
+        </span>
+        <span id="aiForm" hidden>
+          Plan reader address:
+          <input type="url" id="aiUrl" placeholder="https://casamea-plan-reader….workers.dev">
+          <button class="btn small primary" id="aiOk">OK</button>
+          <button class="btn small" id="aiCancel">Cancel</button>
         </span>
         <span id="scaleInfo"></span>
       </div>
