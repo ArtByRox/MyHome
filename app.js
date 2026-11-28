@@ -683,19 +683,133 @@ $('#btnUndoWall').onclick = () => {
 // ---- Citirea automată a planului cu AI ----
 // Adresa serverului care citește planurile (Cloudflare Worker, vezi worker/README.md).
 // Se poate schimba și din aplicație; atunci se ține minte doar în browserul respectiv.
-const AI_ENDPOINT = '';
+const AI_ENDPOINT = 'https://casamea-plan-reader.hjk8rh9k62.workers.dev/';
 const aiEndpoint = () => recall('casamea-ai') || AI_ENDPOINT;
 
 // pixelii închiși la culoare din plan (liniile groase ale pereților), la cel mult 1000 px
-function inkMask(img) {
-  const k = Math.min(1, 1000 / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+function inkMask(img, maxSize = 1000) {
+  const k = Math.min(1, maxSize / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
   const W = Math.round((img.naturalWidth || img.width) * k), H = Math.round((img.naturalHeight || img.height) * k);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
   const px = g.getImageData(0, 0, W, H).data, ink = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) ink[i] = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) < 110 ? 1 : 0;
-  return { W, H, at: (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? ink[y * W + x] : 0) };
+  return { W, H, ink, at: (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? ink[y * W + x] : 0) };
+}
+
+// ---- Găsirea pereților direct în desen: liniile groase, drepte, orizontale și verticale ----
+// Întoarce pereții (u, v între 0 și 1) și golurile din ei (uși sau ferestre), fără niciun AI.
+// închidere morfologică: liniile paralele apropiate (pereți desenați cu 2–3 contururi) devin o bandă plină,
+// apoi deschidere: liniile subțiri singure (cote, mobilă, hașuri) dispar
+function boxPass(src, W, H, r, dilate) {
+  const tmp = new Uint8Array(W * H), out = new Uint8Array(W * H);
+  const pass = (from, to, len, count, idx) => {
+    for (let line = 0; line < count; line++) {
+      let sum = 0;
+      const get = (i) => (i >= 0 && i < len ? from[idx(line, i)] : dilate ? 0 : 1);
+      for (let i = -r; i <= r; i++) sum += get(i);
+      for (let i = 0; i < len; i++) {
+        to[idx(line, i)] = dilate ? (sum > 0 ? 1 : 0) : (sum === 2 * r + 1 ? 1 : 0);
+        sum += get(i + r + 1) - get(i - r);
+      }
+    }
+  };
+  pass(src, tmp, W, H, (y, x) => y * W + x);
+  pass(tmp, out, H, W, (x, y) => y * W + x);
+  return out;
+}
+function wallMask(m) {
+  const maxDim = Math.max(m.W, m.H), r = Math.max(2, Math.round(maxDim * 0.006)), q = 2;
+  let k = boxPass(m.ink, m.W, m.H, r, true);
+  k = boxPass(k, m.W, m.H, r, false);
+  k = boxPass(k, m.W, m.H, q, false);
+  k = boxPass(k, m.W, m.H, q, true);
+  return { ...m, ink: k, at: (x, y) => (x >= 0 && y >= 0 && x < m.W && y < m.H ? k[y * m.W + x] : 0) };
+}
+
+function detectWalls(raw) {
+  const m = wallMask(raw);
+  const maxDim = Math.max(m.W, m.H);
+  const tMin = Math.max(4, Math.round(maxDim * 0.004)), tMax = Math.round(maxDim * 0.035);
+  const pairGap = Math.round(maxDim * 0.03);             // două linii paralele atât de apropiate = același perete
+  const found = { h: [], v: [] };
+  for (const horiz of [true, false]) {
+    const A = horiz ? m.W : m.H, B = horiz ? m.H : m.W;
+    const at = horiz ? (a, b) => m.ink[b * m.W + a] : (a, b) => m.ink[a * m.W + b];
+    const minLen = Math.max(12, Math.round(A * 0.03));
+    let open = [];
+    const bands = [];
+    for (let b = 0; b <= B; b++) {
+      const runs = [];
+      if (b < B) {
+        let s = -1;
+        for (let a = 0; a <= A; a++) {
+          const v = a < A && at(a, b);
+          if (v && s < 0) s = a;
+          if (!v && s >= 0) { if (a - s >= minLen) runs.push([s, a - 1]); s = -1; }
+        }
+      }
+      const next = [];
+      for (const r of runs) {
+        // doar bucăți de lungime asemănătoare continuă aceeași bandă (un text lângă perete nu o scurtează)
+        const o = open.find((o) => !o.used && Math.min(o.a1, r[1]) - Math.max(o.a0, r[0]) > 0.6 * Math.max(o.a1 - o.a0, r[1] - r[0]));
+        if (o) { o.used = true; next.push({ a0: Math.max(o.a0, r[0]), a1: Math.min(o.a1, r[1]), b0: o.b0, b1: b }); }
+        else next.push({ a0: r[0], a1: r[1], b0: b, b1: b });
+      }
+      for (const o of open) if (!o.used) bands.push(o);
+      open = next;
+    }
+    // benzile cu grosime de perete devin pereți (linia de mijloc)
+    let segs = bands.filter((o) => { const t = o.b1 - o.b0 + 1; return t >= tMin && t <= tMax && o.a1 - o.a0 >= Math.max(minLen, 2.5 * t); })
+      .map((o) => ({ a0: o.a0, a1: o.a1, b: (o.b0 + o.b1) / 2, t: o.b1 - o.b0 + 1 }));
+    // pereții desenați cu două contururi paralele devin un singur perete
+    segs.sort((x, y) => x.b - y.b);
+    const merged = [];
+    for (const s of segs) {
+      const p = merged.find((p) => Math.abs(p.b - s.b) <= pairGap && Math.min(p.a1, s.a1) - Math.max(p.a0, s.a0) > 0.5 * Math.min(p.a1 - p.a0, s.a1 - s.a0));
+      if (p) { p.b = (p.b * p.n + s.b) / (p.n + 1); p.n++; p.a0 = Math.min(p.a0, s.a0); p.a1 = Math.max(p.a1, s.a1); p.t = Math.max(p.t, Math.abs(p.b - s.b) + s.t); }
+      else merged.push({ ...s, n: 1 });
+    }
+    // bucățile de pe aceeași linie, separate de un gol de ușă sau fereastră, devin un perete cu o deschidere
+    merged.sort((x, y) => x.b - y.b || x.a0 - y.a0);
+    const lines = [];
+    for (const s of merged) {
+      const l = lines.find((l) => Math.abs(l.b - s.b) <= Math.max(3, l.t / 2));
+      if (l) l.parts.push(s); else lines.push({ b: s.b, t: s.t, parts: [s] });
+    }
+    for (const l of lines) {
+      l.parts.sort((x, y) => x.a0 - y.a0);
+      let cur = { a0: l.parts[0].a0, a1: l.parts[0].a1, gaps: [] };
+      const out = [cur];
+      for (const s of l.parts.slice(1)) {
+        const gap = s.a0 - cur.a1;
+        if (gap <= l.t * 1.5) cur.a1 = Math.max(cur.a1, s.a1);
+        else if (gap >= maxDim * 0.025 && gap <= maxDim * 0.2) {
+          // geam: linii subțiri în gol; ușă: golul e aproape gol
+          let ink = 0, tot = 0;
+          const rawAt = horiz ? (a, b) => raw.ink[b * raw.W + a] : (a, b) => raw.ink[a * raw.W + b];
+          for (let a = cur.a1 + 2; a < s.a0 - 1; a++) for (let d = -Math.ceil(l.t / 2); d <= Math.ceil(l.t / 2); d++) { tot++; ink += rawAt(a, Math.round(l.b) + d) || 0; }
+          cur.gaps.push({ a0: cur.a1, a1: s.a0, kind: tot && ink / tot > 0.12 ? 'window' : 'door' });
+          cur.a1 = Math.max(cur.a1, s.a1);
+        } else { cur = { a0: s.a0, a1: s.a1, gaps: [] }; out.push(cur); }
+      }
+      for (const o of out) {
+        // o linie întreruptă des (axe, linii de secțiune, punctate) nu e perete
+        const gapLen = o.gaps.reduce((n, g) => n + g.a1 - g.a0, 0);
+        if (o.gaps.length >= 3 || gapLen > 0.35 * (o.a1 - o.a0)) continue;
+        found[horiz ? 'h' : 'v'].push({ ...o, b: l.b });
+      }
+    }
+  }
+  const walls = [], gaps = [];
+  for (const [key, horiz] of [['h', true], ['v', false]]) for (const s of found[key]) {
+    const A = horiz ? m.W : m.H, B = horiz ? m.H : m.W;
+    const w = horiz ? [s.a0 / A, s.b / B, s.a1 / A, s.b / B] : [s.b / B, s.a0 / A, s.b / B, s.a1 / A];
+    walls.push(w);
+    for (const g of s.gaps) gaps.push({ w: walls.length - 1, t: ((g.a0 + g.a1) / 2 - s.a0) / (s.a1 - s.a0 || 1), lenPx: (g.a1 - g.a0) / A * (horiz ? P.natW : P.natH), kind: g.kind });
+  }
+  return { walls, gaps };
 }
 
 // mută un perete drept pe linia groasă cea mai apropiată din desen și îi potrivește capetele
@@ -756,41 +870,66 @@ function joinCorners(walls) {
   return walls;
 }
 
+// Pereții vin din desen (detectWalls); AI-ul dă cota pentru scară, numele camerelor și ce fel de goluri sunt.
+// Fără AI sau dacă desenul nu are linii groase clare, folosim ce s-a putut afla.
 function applyAIPlan(plan, img) {
   const f = (v) => clamp(v / 1000, 0, 1);
   const W = P.natW, H = P.natH;
-  let walls = plan.walls.map(([a, b, c, d]) => [f(a), f(b), f(c), f(d)]).map((w) => {
-    const ang = Math.abs((Math.atan2((w[3] - w[1]) * H, (w[2] - w[0]) * W) * 180) / Math.PI);
-    if (ang < 10 || ang > 170) { const v = (w[1] + w[3]) / 2; return [w[0], v, w[2], v]; }
-    if (Math.abs(ang - 90) < 10) { const u = (w[0] + w[2]) / 2; return [u, w[1], u, w[3]]; }
-    return w;
-  }).filter((w) => Math.hypot((w[2] - w[0]) * W, (w[3] - w[1]) * H) > 8);
-  const mask = inkMask(img);
-  walls = joinCorners(walls.map((w) => snapToInk(w, mask)));
+  const det = detectWalls(inkMask(img, 1600));
+  let walls, openings = [];
+  if (det.walls.length >= 4) {
+    walls = joinCorners(det.walls.map((w) => [...w]));
+    openings = det.gaps.map((g) => ({ w: g.w, t: g.t, lenPx: g.lenPx, kind: g.kind }));
+  } else if (plan?.walls?.length) {
+    // desenul nu are pereți groși clari: luăm pereții AI-ului și îi lipim de liniile din desen
+    const mask = inkMask(img);
+    walls = plan.walls.map(([a, b, c, d]) => [f(a), f(b), f(c), f(d)]).map((w) => {
+      const ang = Math.abs((Math.atan2((w[3] - w[1]) * H, (w[2] - w[0]) * W) * 180) / Math.PI);
+      if (ang < 10 || ang > 170) { const v = (w[1] + w[3]) / 2; return [w[0], v, w[2], v]; }
+      if (Math.abs(ang - 90) < 10) { const u = (w[0] + w[2]) / 2; return [u, w[1], u, w[3]]; }
+      return w;
+    }).filter((w) => Math.hypot((w[2] - w[0]) * W, (w[3] - w[1]) * H) > 8);
+    walls = joinCorners(walls.map((w) => snapToInk(w, mask)));
+    for (const o of plan.openings || []) {
+      const pu = f(o.x) * W, pv = f(o.y) * H;
+      let best = null;
+      walls.forEach((w, i) => {
+        const ax = w[0] * W, ay = w[1] * H, dx = (w[2] - w[0]) * W, dy = (w[3] - w[1]) * H, L2 = dx * dx + dy * dy || 1;
+        const t = clamp(((pu - ax) * dx + (pv - ay) * dy) / L2, 0, 1);
+        const d = Math.hypot(pu - (ax + dx * t), pv - (ay + dy * t));
+        if (!best || d < best.d) best = { i, t, d };
+      });
+      if (best && best.d < 0.04 * Math.max(W, H)) openings.push({ w: best.i, t: best.t, len: o.width_m, kind: o.type === 'door' ? 'door' : 'window' });
+    }
+  } else {
+    return { ok: false };
+  }
 
+  // scara: cota citită de AI, raportată la lățimea sau înălțimea casei găsite în desen
   let mpp = null;
-  if (plan.scale) {
-    const s = plan.scale, px = Math.hypot((s.x2 - s.x1) / 1000 * W, (s.y2 - s.y1) / 1000 * H);
+  const s = plan?.scale;
+  if (s) {
+    const us = walls.flatMap((w) => [w[0], w[2]]), vs = walls.flatMap((w) => [w[1], w[3]]);
+    const bw = (Math.max(...us) - Math.min(...us)) * W, bh = (Math.max(...vs) - Math.min(...vs)) * H;
+    const horiz = Math.abs(s.x2 - s.x1) / 1000 * W >= Math.abs(s.y2 - s.y1) / 1000 * H;
+    const lenAI = Math.hypot((s.x2 - s.x1) / 1000 * W, (s.y2 - s.y1) / 1000 * H);
+    const span = horiz ? bw : bh;
+    // cota totală e de obicei chiar lățimea casei: o cotă mult mai lungă decât casa înseamnă că AI-ul a greșit capetele;
+    // una mult mai scurtă e o cotă parțială, și atunci îl credem pe AI
+    const px = span > 0 && (lenAI <= 0 || lenAI > span * 0.7) ? span : lenAI;
     if (px > 20) mpp = s.meters / px;
   }
-  // ușile și ferestrele se așază pe peretele cel mai apropiat
-  const openings = [];
-  for (const o of plan.openings) {
-    const pu = f(o.x) * W, pv = f(o.y) * H;
-    let best = null;
-    walls.forEach((w, i) => {
-      const ax = w[0] * W, ay = w[1] * H, dx = (w[2] - w[0]) * W, dy = (w[3] - w[1]) * H, L2 = dx * dx + dy * dy || 1;
-      const t = clamp(((pu - ax) * dx + (pv - ay) * dy) / L2, 0, 1);
-      const d = Math.hypot(pu - (ax + dx * t), pv - (ay + dy * t));
-      if (!best || d < best.d) best = { i, t, d };
-    });
-    if (!best || best.d > 0.04 * Math.max(W, H)) continue;
-    const door = o.type === 'door';
-    openings.push({ w: best.i, t: best.t, len: clamp(o.width_m || (door ? 0.9 : 1.2), 0.5, 4), kind: door ? 'door' : 'window' });
-  }
-  Object.assign(P, { walls, openings, isDemo: false, sel: null, chain: null, calib: [], rooms: plan.rooms || [] });
   if (mpp) P.mpp = mpp;
-  // ținem ușile și ferestrele în interiorul pereților
+  if (P.mpp) openings = openings.map((o) => ({ ...o, len: clamp(o.len || o.lenPx * P.mpp || (o.kind === 'door' ? 0.9 : 1.2), 0.5, 4) }));
+  else openings = openings.map((o) => ({ ...o, len: o.len || (o.kind === 'door' ? 0.9 : 1.2) }));
+  openings = openings.map(({ w, t, len, kind }) => ({ w, t, len, kind }));
+  // AI-ul spune uneori mai bine ce e ușă și ce e fereastră
+  if (plan?.openings?.length) for (const o of openings) {
+    const w = walls[o.w], cu = w[0] + (w[2] - w[0]) * o.t, cv = w[1] + (w[3] - w[1]) * o.t;
+    const near = plan.openings.map((p) => ({ p, d: Math.hypot((f(p.x) - cu) * W, (f(p.y) - cv) * H) })).sort((a, b) => a.d - b.d)[0];
+    if (near && near.d < 0.03 * Math.max(W, H)) o.kind = near.p.type === 'door' ? 'door' : 'window';
+  }
+  Object.assign(P, { walls, openings, isDemo: false, sel: null, chain: null, calib: [], rooms: plan?.rooms || [] });
   if (P.mpp) for (const o of P.openings) {
     const L = wallLenM(P.walls[o.w]), h = Math.min(0.5, (o.len / 2 + 0.05) / (L || 1));
     o.t = clamp(o.t, h, 1 - h);
@@ -800,14 +939,13 @@ function applyAIPlan(plan, img) {
   savePlan();
   const doors = openings.filter((o) => o.kind === 'door').length;
   toast(`Found ${walls.length} walls, ${doors} doors and ${openings.length - doors} windows`
-    + (mpp ? '' : '. No dimension could be read: set the scale with 📏') + '. Check them and fix what is wrong.');
+    + (P.mpp ? '' : '. Set the scale with 📏 so sizes are right') + '. Check them and fix what is wrong.');
+  return { ok: true };
 }
 
 let aiArmed = false;
 async function readPlanWithAI() {
   if (P.isDemo || !P.img) { toast('Upload your own floor plan first.'); return; }
-  const url = aiEndpoint();
-  if (!url) { $('#aiForm').hidden = false; $('#aiUrl').focus(); return; }
   if (P.walls.length && !aiArmed) {
     aiArmed = true;
     toast('This replaces the walls, doors and windows on the plan. Press again within 4 seconds to continue.');
@@ -819,21 +957,22 @@ async function readPlanWithAI() {
   btn.disabled = true; btn.textContent = '🤖 Reading the plan…';
   try {
     const img = await loadImg(P.img);
-    const k = Math.min(1, 1280 / Math.max(P.natW, P.natH));
-    const cv = document.createElement('canvas');
-    cv.width = Math.round(P.natW * k); cv.height = Math.round(P.natH * k);
-    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
-    let res;
-    try {
-      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: cv.toDataURL('image/jpeg', 0.85) }) });
-    } catch {
-      $('#aiForm').hidden = false; $('#aiUrl').value = url;
-      throw new Error("Couldn't reach the plan reader. Check its address and your connection.");
+    let plan = null, aiError = '';
+    const url = aiEndpoint();
+    if (url) {
+      const k = Math.min(1, 1280 / Math.max(P.natW, P.natH));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(P.natW * k); cv.height = Math.round(P.natH * k);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: cv.toDataURL('image/jpeg', 0.85) }) });
+        const out = await res.json().catch(() => ({}));
+        if (res.ok && out.plan) plan = out.plan; else aiError = out.error || 'The plan reader answered with an error (' + res.status + ').';
+      } catch { aiError = "Couldn't reach the plan reader."; }
     }
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok || !out.plan) throw new Error(out.error || 'The plan reader answered with an error (' + res.status + ').');
-    if (!out.plan.walls.length) throw new Error('The AI found no walls on this plan. Draw them with ✏️, or try a clearer image.');
-    applyAIPlan(out.plan, img);
+    const r = applyAIPlan(plan, img);
+    if (!r.ok) throw new Error(aiError || 'No clear walls were found on this plan. Draw them with ✏️, or try a sharper image.');
+    if (aiError) setTimeout(() => toast(aiError + ' The walls come from the drawing; set the scale with 📏.'), 2700);
   } catch (e) {
     toast(e.message || "Couldn't read the plan.");
   } finally {

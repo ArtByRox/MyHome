@@ -15,8 +15,7 @@ DAILY_LIMIT = "25"
 # Vision model. Swap it here without touching the code.
 MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
 
-# Optional: a KV namespace makes the daily limit exact. Create one in the dashboard
-# (Storage & Databases → KV), then uncomment and paste its id.
-# [[kv_namespaces]]
-# binding = "USAGE"
-# id = "PASTE_KV_ID_HERE"
+# Counts the plans read each day, so DAILY_LIMIT is exact.
+[[kv_namespaces]]
+binding = "USAGE"
+id = "340fca4e2a9a4358922924ef058ae2f5"

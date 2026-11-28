@@ -43,8 +43,12 @@ function clean(p) {
   if (sc && num(sc.meters) && sc.meters > 0.5 && sc.meters < 200 && [sc.x1, sc.y1, sc.x2, sc.y2].every(inRange)) {
     out.scale = { meters: sc.meters, x1: sc.x1, y1: sc.y1, x2: sc.x2, y2: sc.y2 };
   }
+  // pereții pot veni ca [x1,y1,x2,y2], ca {x1,y1,x2,y2} sau ca {start:[x,y], end:[x,y]}
   for (const w of Array.isArray(p.walls) ? p.walls : []) {
-    if (Array.isArray(w) && w.length === 4 && w.every(inRange)) out.walls.push(w.map(Number));
+    const seg = Array.isArray(w) ? w
+      : w && Array.isArray(w.start) && Array.isArray(w.end) ? [w.start[0], w.start[1], w.end[0], w.end[1]]
+      : w ? [w.x1, w.y1, w.x2, w.y2] : null;
+    if (seg && seg.length === 4 && seg.every(inRange)) out.walls.push(seg.map(Number));
   }
   for (const o of Array.isArray(p.openings) ? p.openings : []) {
     if (o && (o.type === 'door' || o.type === 'window') && inRange(o.x) && inRange(o.y)) {
@@ -61,7 +65,7 @@ function clean(p) {
 }
 
 async function askModel(env, model, image) {
-  const opts = { max_tokens: 4096, temperature: 0.1 };
+  const opts = { max_tokens: 3000, temperature: 0.1 };
   // majoritatea modelelor noi primesc imaginea în mesaj (formatul OpenAI)
   try {
     return await env.AI.run(model, {
@@ -121,7 +125,8 @@ export default {
       : typeof out?.response === 'object' && out.response ? out.response
       : out?.response ?? out?.choices?.[0]?.message?.content ?? '';
     const parsed = typeof raw === 'object' ? raw : extractJSON(raw);
-    if (!parsed) return json({ error: 'The AI answer could not be read. Try again.', raw: String(raw).slice(0, 1500) }, 502, cors);
-    return json({ plan: clean(parsed), model }, 200, cors);
+    const debug = body.debug === true ? { raw: typeof raw === 'object' ? raw : String(raw).slice(0, 6000), keys: Object.keys(out || {}) } : undefined;
+    if (!parsed) return json({ error: 'The AI answer could not be read. Try again.', debug }, 502, cors);
+    return json({ plan: clean(parsed), model, debug }, 200, cors);
   },
 };

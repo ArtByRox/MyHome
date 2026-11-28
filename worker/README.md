@@ -1,5 +1,13 @@
 # CasaMea plan reader
 
+**Live at** `https://casamea-plan-reader.hjk8rh9k62.workers.dev/` (account of ArtByRox), answering only
+`https://artbyrox.github.io`, with an exact limit of 25 plans a day (KV namespace `casamea-plan-reader-usage`).
+
+How the app uses it: the walls and door gaps are found in the drawing itself, in the browser (thick straight
+lines, with double outlines merged and dashed lines ignored). The AI reads the overall dimension for the scale,
+the room names and which openings are doors or windows. If the AI is unavailable, the walls still appear and
+you set the scale with 📏.
+
 A small Cloudflare Worker that reads a floor-plan image with a free Workers AI vision model and sends back
 the walls, doors, windows, rooms and the scale. The app's **🤖 Read plan with AI** button calls it.
 
