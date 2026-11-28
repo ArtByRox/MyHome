@@ -30,6 +30,7 @@
     <aside id="catalog">
       <h2>Furniture</h2>
       <p class="hint" id="catalogHint">Click a piece to place it on the plan at real size.</p>
+      <div id="catTabs" class="cat-tabs" hidden></div>
       <div id="items" class="grid"></div>
       <label class="color-row">
         Colour of selected piece
@@ -45,6 +46,8 @@
         </label>
         <button class="btn tool" id="toolScale">📏 Set scale</button>
         <button class="btn tool" id="toolWall">✏️ Draw walls</button>
+        <button class="btn tool" id="toolDoor">🚪 Doors</button>
+        <button class="btn tool" id="toolWindow">🪟 Windows</button>
         <button class="btn" id="btnUndoWall">↶ Undo last wall</button>
         <button class="btn" id="btnRotatePlan" disabled>⟳ 90°</button>
         <button class="btn danger" id="btnDeletePlan" disabled>🗑 Delete</button>
@@ -66,7 +69,7 @@
           <svg id="planSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
         </div>
       </div>
-      <p class="tip">Drag furniture to move it · top dot = rotate (snaps every 15°) · Esc or double-click = finish the wall</p>
+      <p class="tip">Drag furniture to move it · top dot = rotate (snaps every 15°) · Esc or double-click = finish the wall · green = door, blue = window</p>
     </section>
 
     <!-- MODE 2: furniture on a photo of the room -->
@@ -99,14 +102,22 @@
           <label class="field">Width (m) <input type="number" id="roomW" min="2" max="12" step="0.1" value="4"></label>
           <label class="field">Length (m) <input type="number" id="roomL" min="2" max="12" step="0.1" value="5"></label>
         </span>
+        <div class="seg" id="styleSeg" aria-label="Interior style">
+          <button data-style="scandi" class="active">Scandinavian</button>
+          <button data-style="lux">Modern luxury</button>
+          <button data-style="family">Family</button>
+        </div>
+        <button class="btn" id="btnWalk">🚶 Walk inside</button>
+        <button class="btn" id="btnEvening">🌙 Evening</button>
         <label class="field" id="lowWallsField"><input type="checkbox" id="lowWalls"> Low walls</label>
+        <label class="field" id="planFloorField"><input type="checkbox" id="planFloor"> Plan on floor</label>
         <button class="btn" id="btnRotate3d" disabled>⟳ Rotate 45°</button>
         <button class="btn danger" id="btnDelete3d" disabled>🗑 Delete</button>
         <button class="btn" id="btnExport3d">💾 Save image</button>
         <button class="btn" id="btnClear3d">Clear room</button>
       </div>
-      <div id="canvas3d"><p class="loading">Loading 3D view…</p></div>
-      <p class="tip">Drag furniture across the floor · drag empty space to orbit · scroll / pinch = zoom</p>
+      <div id="canvas3d"><p class="loading">Loading 3D view…</p><div id="joy" class="joy" hidden><div class="k"></div></div></div>
+      <p class="tip">Drag furniture across the floor · drag empty space to orbit · scroll / pinch = zoom · small pieces (lamps, TV, laptop) sit on the table or cabinet under them</p>
     </section>
   </main>
 

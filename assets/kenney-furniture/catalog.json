@@ -1,0 +1,1145 @@
+{
+"scale": 1.9,
+"categories": [
+[
+"Living",
+[
+"loungeSofa",
+"loungeSofaLong",
+"loungeSofaCorner",
+"loungeSofaOttoman",
+"loungeDesignSofa",
+"loungeDesignSofaCorner",
+"loungeChair",
+"loungeChairRelax",
+"loungeDesignChair",
+"tableCoffee",
+"tableCoffeeGlass",
+"tableCoffeeSquare",
+"tableCoffeeGlassSquare",
+"cabinetTelevision",
+"cabinetTelevisionDoors",
+"televisionModern",
+"televisionVintage",
+"speaker",
+"speakerSmall",
+"radio",
+"pillow",
+"pillowLong",
+"pillowBlue",
+"pillowBlueLong"
+]
+],
+[
+"Dining",
+[
+"table",
+"tableCloth",
+"tableGlass",
+"tableCross",
+"tableCrossCloth",
+"tableRound",
+"chair",
+"chairCushion",
+"chairModernCushion",
+"chairModernFrameCushion",
+"chairRounded",
+"bench",
+"benchCushion",
+"benchCushionLow",
+"stoolBar",
+"stoolBarSquare"
+]
+],
+[
+"Kitchen",
+[
+"kitchenCabinet",
+"kitchenCabinetDrawer",
+"kitchenCabinetCornerInner",
+"kitchenCabinetCornerRound",
+"kitchenCabinetUpper",
+"kitchenCabinetUpperDouble",
+"kitchenCabinetUpperLow",
+"kitchenCabinetUpperCorner",
+"kitchenSink",
+"kitchenStove",
+"kitchenStoveElectric",
+"kitchenFridge",
+"kitchenFridgeLarge",
+"kitchenFridgeSmall",
+"kitchenFridgeBuiltIn",
+"kitchenBar",
+"kitchenBarEnd",
+"hoodModern",
+"hoodLarge",
+"kitchenMicrowave",
+"kitchenCoffeeMachine",
+"kitchenBlender",
+"toaster",
+"trashcan"
+]
+],
+[
+"Bedroom",
+[
+"bedDouble",
+"bedSingle",
+"bedBunk",
+"cabinetBed",
+"cabinetBedDrawer",
+"cabinetBedDrawerTable",
+"sideTable",
+"sideTableDrawers",
+"bookcaseClosedDoors",
+"bookcaseClosedWide",
+"coatRackStanding",
+"coatRack",
+"bear"
+]
+],
+[
+"Bathroom",
+[
+"bathtub",
+"shower",
+"showerRound",
+"toilet",
+"toiletSquare",
+"bathroomSink",
+"bathroomSinkSquare",
+"bathroomCabinet",
+"bathroomCabinetDrawer",
+"bathroomMirror",
+"washer",
+"dryer",
+"washerDryerStacked"
+]
+],
+[
+"Office",
+[
+"desk",
+"deskCorner",
+"chairDesk",
+"computerScreen",
+"computerKeyboard",
+"computerMouse",
+"laptop",
+"bookcaseOpen",
+"bookcaseOpenLow",
+"bookcaseClosed",
+"books"
+]
+],
+[
+"Lights & decor",
+[
+"lampRoundFloor",
+"lampSquareFloor",
+"lampRoundTable",
+"lampSquareTable",
+"lampWall",
+"lampSquareCeiling",
+"pottedPlant",
+"plantSmall1",
+"plantSmall2",
+"plantSmall3",
+"rugRectangle",
+"rugRounded",
+"rugSquare",
+"rugRound",
+"rugDoormat",
+"cardboardBoxOpen",
+"cardboardBoxClosed"
+]
+]
+],
+"items": {
+"loungeSofa": {
+"name": "Lounge sofa",
+"size": [
+1.862,
+0.779,
+0.874
+]
+},
+"loungeSofaLong": {
+"name": "Lounge sofa long",
+"size": [
+1.862,
+1.558,
+0.874
+]
+},
+"loungeSofaCorner": {
+"name": "Lounge sofa corner",
+"size": [
+1.862,
+1.862,
+0.874
+]
+},
+"loungeSofaOttoman": {
+"name": "Lounge sofa ottoman",
+"size": [
+0.836,
+0.855,
+0.437
+]
+},
+"loungeDesignSofa": {
+"name": "Lounge design sofa",
+"size": [
+2.128,
+0.779,
+0.76
+]
+},
+"loungeDesignSofaCorner": {
+"name": "Lounge design sofa corner",
+"size": [
+2.565,
+2.565,
+0.76
+]
+},
+"loungeChair": {
+"name": "Lounge chair",
+"size": [
+0.931,
+0.779,
+0.874
+]
+},
+"loungeChairRelax": {
+"name": "Lounge chair relax",
+"size": [
+0.931,
+1.282,
+1.197
+]
+},
+"loungeDesignChair": {
+"name": "Lounge design chair",
+"size": [
+1.386,
+0.779,
+0.76
+]
+},
+"tableCoffee": {
+"name": "Table coffee",
+"size": [
+1.256,
+0.76,
+0.437
+]
+},
+"tableCoffeeGlass": {
+"name": "Table coffee glass",
+"size": [
+1.256,
+0.76,
+0.437
+]
+},
+"tableCoffeeSquare": {
+"name": "Table coffee square",
+"size": [
+0.76,
+0.76,
+0.437
+]
+},
+"tableCoffeeGlassSquare": {
+"name": "Table coffee glass square",
+"size": [
+0.76,
+0.76,
+0.437
+]
+},
+"cabinetTelevision": {
+"name": "Cabinet television",
+"size": [
+1.52,
+0.475,
+0.589
+]
+},
+"cabinetTelevisionDoors": {
+"name": "Cabinet television doors",
+"size": [
+1.52,
+0.494,
+0.589
+]
+},
+"televisionModern": {
+"name": "Television modern",
+"size": [
+1.301,
+0.244,
+0.864
+],
+"onTop": true
+},
+"televisionVintage": {
+"name": "Television vintage",
+"size": [
+0.779,
+0.513,
+0.513
+],
+"onTop": true
+},
+"speaker": {
+"name": "Speaker",
+"size": [
+0.281,
+0.281,
+1.209
+]
+},
+"speakerSmall": {
+"name": "Speaker small",
+"size": [
+0.281,
+0.253,
+0.566
+],
+"onTop": true
+},
+"radio": {
+"name": "Radio",
+"size": [
+0.598,
+0.185,
+0.434
+],
+"onTop": true
+},
+"pillow": {
+"name": "Pillow",
+"size": [
+0.437,
+0.168,
+0.422
+],
+"onTop": true
+},
+"pillowLong": {
+"name": "Pillow long",
+"size": [
+0.734,
+0.168,
+0.422
+],
+"onTop": true
+},
+"pillowBlue": {
+"name": "Pillow blue",
+"size": [
+0.437,
+0.12,
+0.244
+],
+"onTop": true
+},
+"pillowBlueLong": {
+"name": "Pillow blue long",
+"size": [
+0.981,
+0.168,
+0.422
+],
+"onTop": true
+},
+"table": {
+"name": "Table",
+"size": [
+1.599,
+0.85,
+0.621
+]
+},
+"tableCloth": {
+"name": "Table cloth",
+"size": [
+1.599,
+0.85,
+0.621
+]
+},
+"tableGlass": {
+"name": "Table glass",
+"size": [
+1.599,
+0.85,
+0.621
+]
+},
+"tableCross": {
+"name": "Table cross",
+"size": [
+1.619,
+0.85,
+0.66
+]
+},
+"tableCrossCloth": {
+"name": "Table cross cloth",
+"size": [
+1.619,
+0.85,
+0.66
+]
+},
+"tableRound": {
+"name": "Table round",
+"size": [
+1.316,
+1.52,
+0.697
+]
+},
+"chair": {
+"name": "Chair",
+"size": [
+0.38,
+0.38,
+0.893
+]
+},
+"chairCushion": {
+"name": "Chair cushion",
+"size": [
+0.38,
+0.38,
+0.874
+]
+},
+"chairModernCushion": {
+"name": "Chair modern cushion",
+"size": [
+0.38,
+0.38,
+0.874
+]
+},
+"chairModernFrameCushion": {
+"name": "Chair modern frame cushion",
+"size": [
+0.38,
+0.38,
+0.874
+]
+},
+"chairRounded": {
+"name": "Chair rounded",
+"size": [
+0.38,
+0.38,
+0.864
+]
+},
+"bench": {
+"name": "Bench",
+"size": [
+0.76,
+0.38,
+0.893
+]
+},
+"benchCushion": {
+"name": "Bench cushion",
+"size": [
+0.76,
+0.38,
+0.874
+]
+},
+"benchCushionLow": {
+"name": "Bench cushion low",
+"size": [
+0.798,
+0.418,
+0.38
+]
+},
+"stoolBar": {
+"name": "Stool bar",
+"size": [
+0.504,
+0.437,
+0.827
+]
+},
+"stoolBarSquare": {
+"name": "Stool bar square",
+"size": [
+0.292,
+0.28,
+0.769
+]
+},
+"kitchenCabinet": {
+"name": "Kitchen cabinet",
+"size": [
+0.817,
+0.855,
+0.855
+]
+},
+"kitchenCabinetDrawer": {
+"name": "Kitchen cabinet drawer",
+"size": [
+0.817,
+0.855,
+0.855
+]
+},
+"kitchenCabinetCornerInner": {
+"name": "Kitchen cabinet corner inner",
+"size": [
+0.874,
+0.874,
+0.855
+]
+},
+"kitchenCabinetCornerRound": {
+"name": "Kitchen cabinet corner round",
+"size": [
+0.855,
+0.855,
+0.855
+]
+},
+"kitchenCabinetUpper": {
+"name": "Kitchen cabinet upper",
+"size": [
+0.817,
+0.418,
+0.741
+],
+"wallY": 1.45
+},
+"kitchenCabinetUpperDouble": {
+"name": "Kitchen cabinet upper double",
+"size": [
+0.817,
+0.418,
+0.741
+],
+"wallY": 1.45
+},
+"kitchenCabinetUpperLow": {
+"name": "Kitchen cabinet upper low",
+"size": [
+0.817,
+0.418,
+0.371
+],
+"wallY": 1.45
+},
+"kitchenCabinetUpperCorner": {
+"name": "Kitchen cabinet upper corner",
+"size": [
+0.408,
+0.399,
+0.741
+],
+"wallY": 1.45
+},
+"kitchenSink": {
+"name": "Kitchen sink",
+"size": [
+0.817,
+0.855,
+0.931
+]
+},
+"kitchenStove": {
+"name": "Kitchen stove",
+"size": [
+0.817,
+0.855,
+0.855
+]
+},
+"kitchenStoveElectric": {
+"name": "Kitchen stove electric",
+"size": [
+0.817,
+0.855,
+0.855
+]
+},
+"kitchenFridge": {
+"name": "Kitchen fridge",
+"size": [
+0.817,
+0.555,
+1.748
+]
+},
+"kitchenFridgeLarge": {
+"name": "Kitchen fridge large",
+"size": [
+0.988,
+0.771,
+1.748
+]
+},
+"kitchenFridgeSmall": {
+"name": "Kitchen fridge small",
+"size": [
+0.817,
+0.555,
+1.14
+]
+},
+"kitchenFridgeBuiltIn": {
+"name": "Kitchen fridge built in",
+"size": [
+0.817,
+0.855,
+1.651
+]
+},
+"kitchenBar": {
+"name": "Kitchen bar",
+"size": [
+0.817,
+0.399,
+0.798
+]
+},
+"kitchenBarEnd": {
+"name": "Kitchen bar end",
+"size": [
+0.193,
+0.399,
+0.798
+]
+},
+"hoodModern": {
+"name": "Hood modern",
+"size": [
+0.817,
+0.541,
+0.759
+],
+"wallY": 1.5
+},
+"hoodLarge": {
+"name": "Hood large",
+"size": [
+0.817,
+0.541,
+0.702
+],
+"wallY": 1.5
+},
+"kitchenMicrowave": {
+"name": "Kitchen microwave",
+"size": [
+0.551,
+0.437,
+0.342
+],
+"onTop": true
+},
+"kitchenCoffeeMachine": {
+"name": "Kitchen coffee machine",
+"size": [
+0.36,
+0.456,
+0.337
+],
+"onTop": true
+},
+"kitchenBlender": {
+"name": "Kitchen blender",
+"size": [
+0.258,
+0.207,
+0.432
+],
+"onTop": true
+},
+"toaster": {
+"name": "Toaster",
+"size": [
+0.357,
+0.19,
+0.247
+],
+"onTop": true
+},
+"trashcan": {
+"name": "Trashcan",
+"size": [
+0.395,
+0.445,
+0.813
+]
+},
+"bedDouble": {
+"name": "Bed double",
+"size": [
+1.816,
+2.137,
+0.712
+]
+},
+"bedSingle": {
+"name": "Bed single",
+"size": [
+1.085,
+2.137,
+0.712
+]
+},
+"bedBunk": {
+"name": "Bed bunk",
+"size": [
+1.085,
+2.08,
+1.615
+]
+},
+"cabinetBed": {
+"name": "Cabinet bed",
+"size": [
+0.505,
+0.409,
+0.443
+]
+},
+"cabinetBedDrawer": {
+"name": "Cabinet bed drawer",
+"size": [
+0.505,
+0.413,
+0.5
+]
+},
+"cabinetBedDrawerTable": {
+"name": "Cabinet bed drawer table",
+"size": [
+0.505,
+0.413,
+0.5
+]
+},
+"sideTable": {
+"name": "Side table",
+"size": [
+1.016,
+0.418,
+0.73
+]
+},
+"sideTableDrawers": {
+"name": "Side table drawers",
+"size": [
+1.016,
+0.422,
+0.73
+]
+},
+"bookcaseClosedDoors": {
+"name": "Bookcase closed doors",
+"size": [
+0.76,
+0.475,
+1.615
+]
+},
+"bookcaseClosedWide": {
+"name": "Bookcase closed wide",
+"size": [
+1.52,
+0.475,
+1.501
+]
+},
+"coatRackStanding": {
+"name": "Coat rack standing",
+"size": [
+0.518,
+0.518,
+1.463
+]
+},
+"coatRack": {
+"name": "Coat rack",
+"size": [
+0.851,
+0.255,
+0.532
+],
+"wallY": 1.5
+},
+"bear": {
+"name": "Bear",
+"size": [
+0.74,
+0.47,
+0.855
+],
+"onTop": true
+},
+"bathtub": {
+"name": "Bathtub",
+"size": [
+2.261,
+1.064,
+0.798
+]
+},
+"shower": {
+"name": "Shower",
+"size": [
+1.067,
+1.105,
+2.079
+]
+},
+"showerRound": {
+"name": "Shower round",
+"size": [
+1.067,
+1.067,
+2.079
+]
+},
+"toilet": {
+"name": "Toilet",
+"size": [
+0.594,
+0.907,
+0.857
+]
+},
+"toiletSquare": {
+"name": "Toilet square",
+"size": [
+0.577,
+0.736,
+0.857
+]
+},
+"bathroomSink": {
+"name": "Bathroom sink",
+"size": [
+0.646,
+0.551,
+1.064
+]
+},
+"bathroomSinkSquare": {
+"name": "Bathroom sink square",
+"size": [
+0.817,
+0.57,
+1.102
+]
+},
+"bathroomCabinet": {
+"name": "Bathroom cabinet",
+"size": [
+0.437,
+0.247,
+0.741
+],
+"wallY": 1.3
+},
+"bathroomCabinetDrawer": {
+"name": "Bathroom cabinet drawer",
+"size": [
+0.817,
+0.608,
+0.896
+]
+},
+"bathroomMirror": {
+"name": "Bathroom mirror",
+"size": [
+0.573,
+0.274,
+0.826
+],
+"wallY": 1.15
+},
+"washer": {
+"name": "Washer",
+"size": [
+0.741,
+0.741,
+0.893
+]
+},
+"dryer": {
+"name": "Dryer",
+"size": [
+0.741,
+0.722,
+0.893
+]
+},
+"washerDryerStacked": {
+"name": "Washer dryer stacked",
+"size": [
+0.741,
+0.741,
+1.786
+]
+},
+"desk": {
+"name": "Desk",
+"size": [
+1.396,
+0.745,
+0.73
+]
+},
+"deskCorner": {
+"name": "Desk corner",
+"size": [
+1.852,
+1.852,
+0.73
+]
+},
+"chairDesk": {
+"name": "Chair desk",
+"size": [
+0.636,
+0.597,
+1.154
+]
+},
+"computerScreen": {
+"name": "Computer screen",
+"size": [
+0.746,
+0.198,
+0.559
+],
+"onTop": true
+},
+"computerKeyboard": {
+"name": "Computer keyboard",
+"size": [
+0.536,
+0.225,
+0.052
+],
+"onTop": true
+},
+"computerMouse": {
+"name": "Computer mouse",
+"size": [
+0.094,
+0.162,
+0.045
+],
+"onTop": true
+},
+"laptop": {
+"name": "Laptop",
+"size": [
+0.502,
+0.456,
+0.307
+],
+"onTop": true
+},
+"bookcaseOpen": {
+"name": "Bookcase open",
+"size": [
+0.76,
+0.475,
+1.672
+]
+},
+"bookcaseOpenLow": {
+"name": "Bookcase open low",
+"size": [
+0.76,
+0.475,
+0.76
+]
+},
+"bookcaseClosed": {
+"name": "Bookcase closed",
+"size": [
+0.76,
+0.475,
+1.615
+]
+},
+"books": {
+"name": "Books",
+"size": [
+0.286,
+0.18,
+0.197
+],
+"onTop": true
+},
+"lampRoundFloor": {
+"name": "Lamp round floor",
+"size": [
+0.289,
+0.334,
+1.634
+]
+},
+"lampSquareFloor": {
+"name": "Lamp square floor",
+"size": [
+0.228,
+0.228,
+1.634
+]
+},
+"lampRoundTable": {
+"name": "Lamp round table",
+"size": [
+0.289,
+0.334,
+0.597
+],
+"onTop": true
+},
+"lampSquareTable": {
+"name": "Lamp square table",
+"size": [
+0.228,
+0.228,
+0.551
+],
+"onTop": true
+},
+"lampWall": {
+"name": "Lamp wall",
+"size": [
+0.431,
+0.286,
+0.176
+],
+"wallY": 1.7
+},
+"lampSquareCeiling": {
+"name": "Lamp square ceiling",
+"size": [
+0.228,
+0.228,
+0.437
+],
+"wallY": 2.16
+},
+"pottedPlant": {
+"name": "Potted plant",
+"size": [
+0.403,
+0.459,
+1.243
+]
+},
+"plantSmall1": {
+"name": "Plant small 1",
+"size": [
+0.18,
+0.18,
+0.266
+],
+"onTop": true
+},
+"plantSmall2": {
+"name": "Plant small 2",
+"size": [
+0.18,
+0.18,
+0.266
+],
+"onTop": true
+},
+"plantSmall3": {
+"name": "Plant small 3",
+"size": [
+0.186,
+0.161,
+0.275
+],
+"onTop": true
+},
+"rugRectangle": {
+"name": "Rug rectangle",
+"size": [
+2.983,
+1.748,
+0.019
+],
+"flat": true
+},
+"rugRounded": {
+"name": "Rug rounded",
+"size": [
+2.983,
+1.748,
+0.019
+],
+"flat": true
+},
+"rugSquare": {
+"name": "Rug square",
+"size": [
+1.718,
+1.748,
+0.019
+],
+"flat": true
+},
+"rugRound": {
+"name": "Rug round",
+"size": [
+1.748,
+1.748,
+0.019
+],
+"flat": true
+},
+"rugDoormat": {
+"name": "Rug doormat",
+"size": [
+0.816,
+0.45,
+0.019
+],
+"flat": true
+},
+"cardboardBoxOpen": {
+"name": "Cardboard box open",
+"size": [
+0.707,
+0.404,
+0.534
+],
+"onTop": true
+},
+"cardboardBoxClosed": {
+"name": "Cardboard box closed",
+"size": [
+0.404,
+0.404,
+0.534
+],
+"onTop": true
+}
+}
+}
