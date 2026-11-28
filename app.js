@@ -110,6 +110,20 @@ const TOP = {
     <rect width="160" height="40" rx="3" fill="${c}" stroke="${shade(c, -40)}" stroke-width="2"/><rect x="25" y="8" width="110" height="6" fill="#1d1f24"/>` },
 };
 
+// Catalogul 3D (Kenney Furniture Kit, CC0): dimensiuni reale, iconițe văzute de sus și miniaturi.
+// Se încarcă din assets/kenney-furniture/catalog.json la pornire.
+const KIT = 'assets/kenney-furniture/';
+let KC = null;                                   // { scale, categories: [[nume, [tipuri]]], items: { tip: { name, size:[l,a,h], wallY?, onTop?, flat? } } }
+const kSize = (type) => KC.items[type]?.size || [0.5, 0.5, 0.5];
+const kName = (type) => KC.items[type]?.name || type;
+const kTop = (type) => KIT + 'top/' + type + '.png';
+// tipurile vechi (desenate în SVG) devin piese Kenney
+const OLD_TYPES = { canapea: 'loungeSofa', fotoliu: 'loungeChair', masa: 'table', scaun: 'chairCushion', pat: 'bedDouble',
+  dulap: 'bookcaseClosedDoors', planta: 'pottedPlant', lampa: 'lampRoundFloor', covor: 'rugRectangle', tv: 'cabinetTelevision' };
+function migrateItems(list) {
+  return (list || []).map((it) => ({ ...it, type: OLD_TYPES[it.type] || it.type })).filter((it) => KC.items[it.type]);
+}
+
 function topURL(type, color) {
   const [w, d] = TOP[type].size;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${d * 100}">${TOP[type].svg(color)}</svg>`;
@@ -348,7 +362,7 @@ const planStage = $('#planStage');
 const planSvg = $('#planSvg');
 const P = {
   img: null, natW: 0, natH: 0, mpp: null,   // mpp = metri per pixel din plan
-  isDemo: true, walls: [], items: [], sel: null,
+  isDemo: true, walls: [], openings: [], items: [], sel: null,
   tool: 'select', calib: [], chain: null, hover: null,
 };
 const planW = () => P.natW * P.mpp;  // lățimea planului, în metri
@@ -380,11 +394,29 @@ const DEMO_WALLS = [
   [620, 40, 620, 380], [620, 470, 620, 760], [620, 420, 800, 420], [890, 420, 1160, 420],
 ].map(([a, b, c, d]) => [a / 1200, b / 800, c / 1200, d / 800]);
 const DEMO_ITEMS = [
-  { type: 'canapea', color: '#5b7c99', u: 330 / 1200, v: 690 / 800, rot: Math.PI },
-  { type: 'covor', color: '#b5643c', u: 330 / 1200, v: 540 / 800, rot: 0 },
-  { type: 'tv', color: '#f0ebe3', u: 330 / 1200, v: 70 / 800, rot: 0 },
-  { type: 'pat', color: '#7b8f6a', u: 890 / 1200, v: 150 / 800, rot: 0 },
-  { type: 'masa', color: '#8a6142', u: 890 / 1200, v: 600 / 800, rot: 0 },
+  { type: 'loungeSofa', u: 330 / 1200, v: 660 / 800, rot: Math.PI },
+  { type: 'rugRectangle', u: 330 / 1200, v: 520 / 800, rot: 0 },
+  { type: 'tableCoffee', u: 330 / 1200, v: 520 / 800, rot: 0 },
+  { type: 'cabinetTelevision', u: 330 / 1200, v: 71 / 800, rot: 0 },
+  { type: 'televisionModern', u: 330 / 1200, v: 76 / 800, rot: 0, y: 0.59 },
+  { type: 'lampRoundFloor', u: 110 / 1200, v: 690 / 800, rot: 0 },
+  { type: 'pottedPlant', u: 560 / 1200, v: 100 / 800, rot: 0 },
+  { type: 'bedDouble', u: 890 / 1200, v: 165 / 800, rot: 0 },
+  { type: 'cabinetBedDrawerTable', u: 745 / 1200, v: 75 / 800, rot: 0 },
+  { type: 'cabinetBedDrawerTable', u: 1035 / 1200, v: 75 / 800, rot: 0 },
+  { type: 'lampRoundTable', u: 745 / 1200, v: 75 / 800, rot: 0, y: 0.5 },
+  { type: 'bookcaseClosedDoors', u: 1135 / 1200, v: 300 / 800, rot: -Math.PI / 2 },
+  { type: 'table', u: 890 / 1200, v: 610 / 800, rot: 0 },
+  { type: 'chairCushion', u: 850 / 1200, v: 545 / 800, rot: 0 },
+  { type: 'chairCushion', u: 930 / 1200, v: 545 / 800, rot: 0 },
+  { type: 'chairCushion', u: 850 / 1200, v: 675 / 800, rot: Math.PI },
+  { type: 'chairCushion', u: 930 / 1200, v: 675 / 800, rot: Math.PI },
+  { type: 'kitchenFridgeLarge', u: 1110 / 1200, v: 700 / 800, rot: -Math.PI / 2 },
+];
+// ușile și ferestrele demo: perete (index), poziție de-a lungul peretelui (0–1), lățime în metri
+const DEMO_OPENINGS = [
+  { w: 0, t: 0.2, len: 1.6, kind: 'window' }, { w: 0, t: 0.78, len: 1.4, kind: 'window' },
+  { w: 2, t: 0.78, len: 2.0, kind: 'window' }, { w: 3, t: 0.5, len: 1.0, kind: 'door' },
 ];
 
 async function setPlanImage(url, natW, natH) {
@@ -396,7 +428,7 @@ async function setPlanImage(url, natW, natH) {
 function savePlan() {
   const ok = store('casamea-plan', {
     img: P.isDemo ? null : P.img, natW: P.natW, natH: P.natH, mpp: P.mpp,
-    walls: P.walls, items: P.items, isDemo: P.isDemo,
+    walls: P.walls, openings: P.openings, items: P.items, isDemo: P.isDemo,
   });
   if (!ok) toast('This plan is too large to save automatically. Your work will stay only until you close the page.');
 }
@@ -438,7 +470,7 @@ $('#planInput').addEventListener('change', async (e) => {
   try {
     const im = await planFileToImage(file);
     await setPlanImage(im.url, im.w, im.h);
-    Object.assign(P, { mpp: null, isDemo: false, walls: [], items: [], sel: null, chain: null, calib: [] });
+    Object.assign(P, { mpp: null, isDemo: false, walls: [], openings: [], items: [], sel: null, chain: null, calib: [] });
     setTool('scale');
     renderPlan();
     savePlan();
@@ -456,6 +488,8 @@ function setTool(t) {
   $('#scaleForm').hidden = true;
   $('#toolScale').classList.toggle('active', P.tool === 'scale');
   $('#toolWall').classList.toggle('active', P.tool === 'wall');
+  $('#toolDoor').classList.toggle('active', P.tool === 'door');
+  $('#toolWindow').classList.toggle('active', P.tool === 'window');
   planStage.classList.toggle('drawing', P.tool !== 'select');
   if (P.tool !== 'select') { P.sel = null; markPlanSel(); }
   renderWalls();
@@ -466,6 +500,13 @@ $('#toolWall').onclick = () => {
   if (!P.mpp) { toast('Set the scale first.'); setTool('scale'); return; }
   setTool('wall');
 };
+for (const kind of ['door', 'window']) {
+  $(kind === 'door' ? '#toolDoor' : '#toolWindow').onclick = () => {
+    if (!P.mpp) { toast('Set the scale first.'); setTool('scale'); return; }
+    if (!P.walls.length) { toast('Draw the walls first, then add doors and windows on them.'); return; }
+    setTool(kind);
+  };
+}
 
 function updatePlanHint() {
   let h;
@@ -475,12 +516,18 @@ function updatePlanHint() {
       : '📏 Type the real length and press OK.';
   } else if (P.tool === 'wall') {
     h = '✏️ Click at every corner. Nearly straight lines straighten themselves. Double-click or Esc = done.';
+  } else if (P.tool === 'door') {
+    h = '🚪 Click on a wall to put a 0.9 m door there. Click a door again to remove it.';
+  } else if (P.tool === 'window') {
+    h = '🪟 Click on a wall to put a 1.2 m window there. Click a window again to remove it.';
   } else if (!P.mpp) {
     h = 'Step 1: press “📏 Set scale” so furniture appears at its real size.';
   } else if (P.isDemo) {
     h = 'Sample floor plan (scale already set). Upload your own plan or add furniture from the left.';
   } else if (!P.walls.length) {
-    h = 'Step 2 (optional): “✏️ Draw walls” so the walls appear in 3D. Then add furniture from the left.';
+    h = 'Step 2: “✏️ Draw walls” so the house appears in 3D. Then add doors, windows and furniture.';
+  } else if (!P.openings.length) {
+    h = 'Step 3: add 🚪 doors and 🪟 windows on the walls, so you can walk through the house in 3D.';
   } else {
     h = 'Add furniture from the left. Every piece is shown at its real size.';
   }
@@ -508,10 +555,51 @@ function snapWall(p) {
   return { u, v };
 }
 
+// ---- Uși și ferestre: fiecare stă pe un perete (index), la poziția t (0–1), cu lățimea len în metri ----
+const wallLenM = (w) => Math.hypot((w[2] - w[0]) * planW(), (w[3] - w[1]) * planH());
+function openingEnds(o) {
+  const w = P.walls[o.w], L = wallLenM(w), h = o.len / 2 / L;
+  const a = clamp(o.t - h, 0, 1), b = clamp(o.t + h, 0, 1);
+  return [w[0] + (w[2] - w[0]) * a, w[1] + (w[3] - w[1]) * a, w[0] + (w[2] - w[0]) * b, w[1] + (w[3] - w[1]) * b];
+}
+// peretele cel mai apropiat de punct (în metri), cu poziția t pe el
+function nearestWall(p) {
+  let best = null;
+  P.walls.forEach((w, i) => {
+    const ax = w[0] * planW(), ay = w[1] * planH(), bx = w[2] * planW(), by = w[3] * planH();
+    const px = p.u * planW(), py = p.v * planH(), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    const t = clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1);
+    const d = Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+    if (!best || d < best.d) best = { i, t, d };
+  });
+  return best;
+}
+function toggleOpening(p, kind) {
+  const near = nearestWall(p);
+  if (!near || near.d > 0.6) { toast('Click closer to a wall.'); return; }
+  const L = wallLenM(P.walls[near.i]);
+  const hit = P.openings.findIndex((o) => o.w === near.i && Math.abs(o.t - near.t) * L < o.len / 2 + 0.1);
+  if (hit >= 0) { P.openings.splice(hit, 1); }
+  else {
+    const len = kind === 'door' ? 0.9 : 1.2;
+    if (L < len + 0.2) { toast('This wall is too short for a ' + kind + '.'); return; }
+    const h = (len / 2 + 0.05) / L;
+    P.openings.push({ w: near.i, t: clamp(near.t, h, 1 - h), len, kind });
+  }
+  renderWalls(); savePlan(); updatePlanHint();
+}
+
 function renderWalls() {
   const ns = (u, v) => `${u * 100},${v * 100}`;
   let s = P.walls.map((w) =>
     `<line x1="${w[0] * 100}" y1="${w[1] * 100}" x2="${w[2] * 100}" y2="${w[3] * 100}" stroke="#b5643c" stroke-width="6" stroke-linecap="round" opacity=".75" vector-effect="non-scaling-stroke"/>`).join('');
+  if (P.mpp) for (const o of P.openings) {
+    if (!P.walls[o.w]) continue;
+    const [a, b, c, d] = openingEnds(o);
+    const col = o.kind === 'door' ? '#2e7d32' : '#1f6feb';
+    s += `<line x1="${a * 100}" y1="${b * 100}" x2="${c * 100}" y2="${d * 100}" stroke="#fff" stroke-width="9" vector-effect="non-scaling-stroke"/>`
+      + `<line x1="${a * 100}" y1="${b * 100}" x2="${c * 100}" y2="${d * 100}" stroke="${col}" stroke-width="${o.kind === 'door' ? 5 : 3}" vector-effect="non-scaling-stroke"/>`;
+  }
   if (P.chain && P.hover) {
     s += `<polyline points="${ns(P.chain[0], P.chain[1])} ${ns(P.hover.u, P.hover.v)}" stroke="#b5643c" stroke-width="3" stroke-dasharray="6 4" fill="none" vector-effect="non-scaling-stroke"/>`;
   }
@@ -542,6 +630,8 @@ planStage.addEventListener('pointerdown', (e) => {
       setTimeout(() => $('#scaleLen').focus(), 0);
     }
     renderWalls(); updatePlanHint();
+  } else if (P.tool === 'door' || P.tool === 'window') {
+    toggleOpening(p, P.tool);
   } else if (P.tool === 'wall') {
     const q = snapWall(p);
     if (P.chain) {
@@ -579,14 +669,16 @@ $('#scaleLen').addEventListener('keydown', (e) => { if (e.key === 'Enter') apply
 $('#scaleCancel').onclick = () => setTool('select');
 $('#btnUndoWall').onclick = () => {
   if (!P.walls.length) return;
-  P.walls.pop(); P.chain = null; renderWalls(); savePlan(); updatePlanHint();
+  const gone = P.walls.length - 1;
+  P.walls.pop(); P.openings = P.openings.filter((o) => o.w !== gone);
+  P.chain = null; renderWalls(); savePlan(); updatePlanHint();
 };
 
 // ---- Mobilierul pe plan ----
 function stylePItem(el, it) {
   el.style.left = it.u * 100 + '%';
   el.style.top = it.v * 100 + '%';
-  el.style.width = (TOP[it.type].size[0] / planW()) * 100 + '%';
+  el.style.width = (kSize(it.type)[0] / planW()) * 100 + '%';
   el.style.transform = `translate(-50%, -50%) rotate(${-it.rot}rad)`;
 }
 
@@ -594,13 +686,13 @@ function renderPlan() {
   planStage.querySelectorAll('.pitem').forEach((e) => e.remove());
   if (P.mpp) {
     for (const it of P.items) {
-      const [w, d] = TOP[it.type].size;
+      const [w, d] = kSize(it.type);
       const el = document.createElement('div');
-      el.className = 'pitem';
+      el.className = 'pitem' + (it.y > 0.3 ? ' raised' : '');
       el._item = it;
       el.style.aspectRatio = `${w} / ${d}`;
-      el.title = `${CATALOG[it.type].name} – ${w} × ${d} m`;
-      el.innerHTML = `<img src="${topURL(it.type, it.color)}" alt="" draggable="false"><span class="h-rotate"></span>`;
+      el.title = `${kName(it.type)} – ${w.toFixed(2)} × ${d.toFixed(2)} m`;
+      el.innerHTML = `<img src="${kTop(it.type)}" alt="" draggable="false"><span class="h-rotate"></span>`;
       stylePItem(el, it);
       el.addEventListener('pointerdown', (e) => dragPlan(e, it, el));
       planStage.appendChild(el);
@@ -650,7 +742,7 @@ function dragPlan(e, it, el) {
 
 function addPlan(type) {
   if (!P.mpp) { toast('Set the floor plan scale first.'); setTool('scale'); return; }
-  const it = { type, color: CATALOG[type].color, u: clamp(0.5 + rand(-0.05, 0.05), 0, 1), v: clamp(0.5 + rand(-0.05, 0.05), 0, 1), rot: 0 };
+  const it = { type, u: clamp(0.5 + rand(-0.05, 0.05), 0, 1), v: clamp(0.5 + rand(-0.05, 0.05), 0, 1), rot: 0, y: KC.items[type].wallY || 0 };
   P.items.push(it);
   P.sel = it;
   renderPlan();
@@ -685,10 +777,17 @@ $('#btnExportPlan').onclick = async () => {
   g.drawImage(bg, 0, 0, W, H);
   g.strokeStyle = 'rgba(181,100,60,.75)'; g.lineCap = 'round'; g.lineWidth = Math.max(3, W * 0.005);
   for (const w of P.walls) { g.beginPath(); g.moveTo(w[0] * W, w[1] * H); g.lineTo(w[2] * W, w[3] * H); g.stroke(); }
+  g.lineCap = 'butt';
+  if (P.mpp) for (const o of P.openings) {
+    if (!P.walls[o.w]) continue;
+    const [a, b, c, d] = openingEnds(o);
+    g.strokeStyle = o.kind === 'door' ? '#2e7d32' : '#1f6feb';
+    g.beginPath(); g.moveTo(a * W, b * H); g.lineTo(c * W, d * H); g.stroke();
+  }
   if (P.mpp) {
     for (const it of P.items) {
-      const [mw, md] = TOP[it.type].size;
-      const im = await loadImg(topURL(it.type, it.color));
+      const [mw, md] = kSize(it.type);
+      const im = await loadImg(kTop(it.type));
       const w = mw / P.mpp, h = md / P.mpp;
       g.save();
       g.translate(it.u * W, it.v * H);
@@ -703,10 +802,19 @@ $('#btnExportPlan').onclick = async () => {
 // =====================================================================
 // 4. MODUL „VEDERE 3D” (Three.js, încărcat doar la nevoie)
 //    Sursa poate fi planul casei sau o cameră simplă cu dimensiuni date.
+//    Mobila: modelele Kenney (CC0) din assets/kenney-furniture, la mărime reală.
+//    Pereții se construiesc din plan, cu golurile pentru uși și ferestre.
 // =====================================================================
-const S3 = { ready: false, loading: null, source: 'plan', room: { w: 4, l: 5 }, items: [], sel: null, built: null };
-let T, scene, camera, renderer, controls, envGroup, raycaster, pointer, floorPlane;
+const S3 = {
+  ready: false, loading: null, source: 'plan', room: { w: 4, l: 5 }, items: [], sel: null, built: null, gen: 0,
+  style: 'scandi', eveTarget: 0, eve: 0, fade: null, walk: null,
+};
+let T, scene, camera, renderer, controls, envGroup, raycaster, pointer, floorPlane, gltf, sun, hemi, selBox, ceiling;
 const spawned = new Set();
+const models = {};
+let wallCols = [];                    // segmente de perete pentru coliziuni în modul „Plimbă-te”
+let lampLights = [];
+const WALL_T = 0.15, WALL_H = 2.6, EYE = 1.6, BODY_R = 0.2;
 
 const list3D = () => (S3.source === 'plan' ? P.items : S3.items);
 const bounds3D = () => (S3.source === 'plan' ? { w: planW(), l: planH() } : S3.room);
@@ -719,6 +827,71 @@ function setXZ(it, x, z) {
   if (S3.source === 'plan') { it.u = x / b.w + 0.5; it.v = z / b.l + 0.5; } else { it.x = x; it.z = z; }
 }
 const saveActive = () => (S3.source === 'plan' ? savePlan() : save3D());
+// „obj” e ascuns, ca să nu fie salvat odată cu proiectul
+const setObj = (it, g) => Object.defineProperty(it, 'obj', { value: g, writable: true, configurable: true, enumerable: false });
+
+// ---- Stiluri: culorile materialelor Kenney, podeaua și pereții ----
+const PAL = {
+  scandi: { wood: '#d8b48a', woodDark: '#b98f66', carpet: '#cfc8bc', carpetDarker: '#a79f93', carpetBlue: '#93a9a3', carpetWhite: '#f3efe7',
+    metal: '#c9cfd1', metalLight: '#eef1f1', metalMedium: '#8e999b', metalDark: '#3f4648', _defaultMat: '#f2f0eb', plant: '#5f9e6e', lamp: '#ffe7b0', fur: '#b08a62',
+    wall: '#f4f1eb', floor: '#e6cda6', ground: '#c9d0c1', frame: '#ffffff', bg: '#e9ece6', floorTex: 'planks', metalness: 0.25 },
+  lux: { wood: '#5a3b2a', woodDark: '#38241a', carpet: '#3b4049', carpetDarker: '#262a31', carpetBlue: '#1f4b57', carpetWhite: '#e9e1d2',
+    metal: '#cbb68a', metalLight: '#e9e4da', metalMedium: '#b08d4a', metalDark: '#222222', _defaultMat: '#ece7df', plant: '#3f7a55', lamp: '#ffd98a', fur: '#6b4a35',
+    wall: '#e6dfd4', floor: '#f3f0eb', ground: '#b9bcb2', frame: '#2b2b2b', bg: '#d9d6cf', floorTex: 'marble', metalness: 0.8 },
+  family: { wood: '#e6c597', woodDark: '#c99a68', carpet: '#f4a259', carpetDarker: '#e07a5f', carpetBlue: '#5fa8d3', carpetWhite: '#fff7e6',
+    metal: '#cfd8dc', metalLight: '#f4f7f7', metalMedium: '#9aa9ad', metalDark: '#4b5a5e', _defaultMat: '#fffaf0', plant: '#58b368', lamp: '#ffe9a8', fur: '#b5835a',
+    wall: '#fdf3df', floor: '#dcb684', ground: '#cbd8b8', frame: '#ffffff', bg: '#eef2e4', floorTex: 'planks', metalness: 0.2 },
+};
+const STYLE_NAMES = { scandi: 'Scandinavian', lux: 'Modern luxury', family: 'Family friendly' };
+const METALS = ['metal', 'metalLight', 'metalMedium', 'metalDark'];
+const M = {};                                   // materiale comune, după nume
+let glassMat, TEX, bgDay;
+const mat = (name, src) => {
+  if (!M[name]) {
+    const m = M[name] = new T.MeshStandardMaterial({ color: src?.color?.clone() ?? new T.Color('#ffffff'), roughness: 0.75, metalness: 0 });
+    const p = PAL[S3.style], c = p[name];
+    if (typeof c === 'string' && c[0] === '#') m.color.set(c);       // materialele noi primesc culorile stilului curent
+    if (METALS.includes(name)) { m.metalness = p.metalness; m.roughness = 0.75 - 0.4 * p.metalness; }
+  }
+  return M[name];
+};
+
+// texturi desenate în cod: parchet, marmură
+function makeTextures() {
+  let seed = 7;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const tex = (draw) => {
+    const c = document.createElement('canvas'); c.width = c.height = 512; draw(c.getContext('2d'));
+    const t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    return t;
+  };
+  return {
+    planks: tex((g) => {
+      for (let r = 0; r < 8; r++) {
+        let x = -rnd() * 300;
+        while (x < 512) {
+          const len = 180 + rnd() * 220, v = 222 + rnd() * 33;
+          g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, r * 64, len, 64);
+          for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(0,0,0,${0.02 + rnd() * 0.03})`; g.fillRect(x, r * 64 + rnd() * 60, len, 1 + rnd() * 2); }
+          g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x, r * 64, 2, 64);
+          x += len;
+        }
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, r * 64, 512, 2);
+      }
+    }),
+    marble: tex((g) => {
+      g.fillStyle = '#fafafa'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 26; i++) {
+        g.strokeStyle = `rgba(110,110,115,${0.08 + rnd() * 0.2})`; g.lineWidth = 0.5 + rnd() * 2.5;
+        g.beginPath(); let x = rnd() * 512, y = rnd() * 512; g.moveTo(x, y);
+        for (let k = 0; k < 5; k++) { x += (rnd() - 0.3) * 160; y += (rnd() - 0.5) * 120; g.quadraticCurveTo(x - 40, y + 30, x, y); }
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, 512, 2); g.fillRect(0, 256, 512, 2); g.fillRect(0, 0, 2, 512); g.fillRect(256, 0, 2, 512);
+    }),
+  };
+}
 
 function init3D() {
   if (!S3.loading) S3.loading = setup3D();
@@ -727,47 +900,70 @@ function init3D() {
 
 async function setup3D() {
   const box = $('#canvas3d');
-  let OrbitControls;
+  let OrbitControls, GLTFLoader;
   try {
     T = await import('three');
     ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+    ({ GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'));
   } catch {
     box.innerHTML = '<p class="err">Couldn\'t load the 3D engine (Three.js). Check your internet connection and reload the page.</p>';
     return false;
   }
-  box.innerHTML = '';
+  box.querySelector('.loading')?.remove();
   renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // limitat, pentru calculatoare slabe
-  box.appendChild(renderer.domElement);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  box.prepend(renderer.domElement);
 
   scene = new T.Scene();
-  scene.background = new T.Color('#eef1f4');
-  camera = new T.PerspectiveCamera(50, 1, 0.1, 200);
+  bgDay = new T.Color(PAL.scandi.bg);
+  scene.background = bgDay.clone();
+  camera = new T.PerspectiveCamera(50, 1, 0.05, 300);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2.05; // nu lasă camera să intre sub podea
 
-  scene.add(new T.HemisphereLight(0xffffff, 0xb8a58f, 1.3));
-  const sun = new T.DirectionalLight(0xffffff, 1.4);
-  sun.position.set(3, 8, 4);
-  scene.add(sun);
+  hemi = new T.HemisphereLight(0xffffff, 0xd9d1c1, 1.6);
+  sun = new T.DirectionalLight(0xfff1dc, 2.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+  scene.add(hemi, sun, sun.target);
 
+  TEX = makeTextures();
+  ['wall', 'floor', 'ground', 'frame', 'ceil', 'lamp'].forEach((n) => mat(n));
+  M.ceil.color.set('#fbfaf7');
+  glassMat = new T.MeshStandardMaterial({ color: '#cfe3ea', transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false });
+  selBox = new T.Box3Helper(new T.Box3(), 0xb5643c);
+  selBox.visible = false;
+  scene.add(selBox);
+
+  gltf = new GLTFLoader();
   raycaster = new T.Raycaster();
   pointer = new T.Vector2();
   floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 
   const saved = recall('casamea-3d');
-  if (saved) { S3.room = saved.room || S3.room; S3.items = saved.items || []; }
+  if (saved) { S3.room = saved.room || S3.room; S3.items = migrateItems(saved.items); S3.style = PAL[saved.style] ? saved.style : 'scandi'; }
   $('#roomW').value = S3.room.w;
   $('#roomL').value = S3.room.l;
+  applyStyle(S3.style, true);
 
   new ResizeObserver(resize3D).observe(box);
   resize3D();
   // „capture: true” = noi decidem primii dacă atingerea mută mobila sau rotește camera
   box.addEventListener('pointerdown', onDown3D, true);
+  setupWalkControls();
+  const clock = new T.Clock();
   renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
     if (mode !== '3d') return; // nu consumăm procesor când modul 3D e ascuns
-    controls.update();
+    stepFade(dt); stepEvening(dt);
+    if (S3.walk) stepWalk(dt); else controls.update();
+    if (S3.sel?.obj) selBox.box.setFromObject(S3.sel.obj);
     renderer.render(scene, camera);
   });
   S3.ready = true;
@@ -783,50 +979,131 @@ function resize3D() {
   camera.updateProjectionMatrix();
 }
 
+// ---- Pereți cu goluri pentru uși și ferestre ----
+// Peretele merge de la (x1,z1) la (x2,z2); „ops” sunt golurile, în metri de la capătul de început.
+function buildWall(x1, z1, x2, z2, ops, H, lift) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  if (len < 0.05) return;
+  const dx = (x2 - x1) / len, dz = (z2 - z1) / len;
+  const g = new T.Group();
+  g.position.set(x1, 0, z1);
+  g.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+  const piece = (s0, s1, y0, y1, material = M.wall, collide = true, th = WALL_T, shadow = true) => {
+    if (s1 - s0 < 0.005 || y1 - y0 < 0.005) return;
+    const m = new T.Mesh(new T.BoxGeometry(s1 - s0, y1 - y0, th), material);
+    m.position.set((s0 + s1) / 2, (y0 + y1) / 2, 0);
+    m.castShadow = shadow; m.receiveShadow = true;
+    g.add(m);
+    if (collide) wallCols.push({ ax: x1 + dx * s0, az: z1 + dz * s0, bx: x1 + dx * s1, bz: z1 + dz * s1, y0, y1, half: th / 2 });
+  };
+  const top = H + lift;                         // mici diferențe de înălțime evită pâlpâirea la colțuri
+  let cur = -WALL_T / 2;
+  for (const o of ops.sort((a, b) => a.from - b.from)) {
+    const from = Math.max(o.from, cur), to = Math.min(o.to, len + WALL_T / 2);
+    if (to - from < 0.1) continue;
+    const bottom = Math.min(o.bottom, top), otop = Math.min(o.top, top);
+    piece(cur, from, 0, top);
+    if (bottom > 0) piece(from, to, 0, bottom);
+    if (otop < top) piece(from, to, otop, top, M.wall, false);
+    if (bottom < top) {
+      const F = 0.05, FT = WALL_T + 0.03;
+      piece(from, from + F, bottom, otop, M.frame, false, FT);
+      piece(to - F, to, bottom, otop, M.frame, false, FT);
+      if (otop < top) piece(from, to, otop - F, otop, M.frame, false, FT);
+      if (o.win) {
+        piece(from, to, bottom, bottom + F, M.frame, false, FT);
+        if (to - from > 1.2) piece((from + to) / 2 - 0.025, (from + to) / 2 + 0.025, bottom, otop, M.frame, false, FT * 0.6);
+        piece(from + F, to - F, bottom + F, otop - F, glassMat, false, 0.015, false);
+      }
+    }
+    cur = to;
+  }
+  piece(cur, len + WALL_T / 2, 0, top);
+  envGroup.add(g);
+}
+
+function floorMesh(x0, x1, z0, z1, material, y = 0.002) {
+  const w = x1 - x0, d = z1 - z0;
+  const geo = new T.PlaneGeometry(w, d), uv = geo.attributes.uv;
+  if (material === M.floor) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 1.6, uv.getY(i) * d / 1.6);
+  const f = new T.Mesh(geo, material);
+  f.rotation.x = -Math.PI / 2; f.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+  f.receiveShadow = true;
+  envGroup.add(f);
+  return f;
+}
+
 // Reconstruiește scena: podeaua, pereții și mobila sursei active
 function rebuild3D() {
   if (S3.source === 'plan' && !P.mpp) S3.source = 'room';
   const sameSource = S3.built === S3.source;
+  if (S3.walk) exitWalk();
+  S3.gen++;
   spawned.forEach((g) => scene.remove(g)); // scoate toată mobila veche, inclusiv din planuri anterioare
   spawned.clear();
-  if (envGroup) scene.remove(envGroup);
+  for (const list of [P.items, S3.items]) for (const it of list) if (it.obj) it.obj = null;
+  if (envGroup) {
+    scene.remove(envGroup);
+    envGroup.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map && o.material.userData.own) { o.material.map.dispose(); o.material.dispose(); } } });
+  }
   envGroup = new T.Group();
-  const H = $('#lowWalls').checked ? 0.9 : 2.6;
-  const wallMat = new T.MeshStandardMaterial({ color: '#f2ede6', roughness: 1 });
+  wallCols = [];
+  const H = $('#lowWalls').checked ? 1.0 : WALL_H;
   const { w, l } = bounds3D();
+  let fx0 = -w / 2, fx1 = w / 2, fz0 = -l / 2, fz1 = l / 2;
 
   if (S3.source === 'plan') {
-    const tex = new T.TextureLoader().load(P.img);
-    tex.colorSpace = T.SRGBColorSpace;
-    const floor = new T.Mesh(new T.PlaneGeometry(w, l), new T.MeshStandardMaterial({ map: tex, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2;
-    envGroup.add(floor);
-    for (const s of P.walls) {
-      const x1 = (s[0] - 0.5) * w, z1 = (s[1] - 0.5) * l, x2 = (s[2] - 0.5) * w, z2 = (s[3] - 0.5) * l;
-      const len = Math.hypot(x2 - x1, z2 - z1);
-      const m = new T.Mesh(new T.BoxGeometry(len + 0.12, H, 0.12), wallMat);
-      m.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2);
-      m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-      envGroup.add(m);
+    const segs = P.walls.map((s) => [(s[0] - 0.5) * w, (s[1] - 0.5) * l, (s[2] - 0.5) * w, (s[3] - 0.5) * l]);
+    if (segs.length) {
+      const xs = segs.flatMap((s) => [s[0], s[2]]), zs = segs.flatMap((s) => [s[1], s[3]]);
+      fx0 = Math.min(...xs) - WALL_T / 2; fx1 = Math.max(...xs) + WALL_T / 2;
+      fz0 = Math.min(...zs) - WALL_T / 2; fz1 = Math.max(...zs) + WALL_T / 2;
     }
+    if ($('#planFloor').checked) {
+      const tex = new T.TextureLoader().load(P.img);
+      tex.colorSpace = T.SRGBColorSpace;
+      const m = new T.MeshStandardMaterial({ map: tex, roughness: 1 });
+      m.userData.own = true;
+      floorMesh(-w / 2, w / 2, -l / 2, l / 2, m);
+    } else floorMesh(fx0, fx1, fz0, fz1, M.floor);
+    segs.forEach((s, i) => {
+      const L = Math.hypot(s[2] - s[0], s[3] - s[1]);
+      const ops = P.openings.filter((o) => o.w === i).map((o) => {
+        const c = o.t * L, door = o.kind === 'door';
+        return { from: c - o.len / 2, to: c + o.len / 2, bottom: door ? 0 : 0.9, top: door ? 2.1 : 2.1, win: !door };
+      });
+      buildWall(s[0], s[1], s[2], s[3], ops, H, (i % 9) * 0.0007);
+    });
   } else {
-    const floor = new T.Mesh(new T.PlaneGeometry(w, l), new T.MeshStandardMaterial({ color: '#c9a27e', roughness: 0.9 }));
-    floor.rotation.x = -Math.PI / 2;
-    const back = new T.Mesh(new T.BoxGeometry(w + 0.1, H, 0.1), wallMat);
-    back.position.set(-0.05, H / 2, -l / 2 - 0.05);
-    const left = new T.Mesh(new T.BoxGeometry(0.1, H, l), wallMat);
-    left.position.set(-w / 2 - 0.05, H / 2, 0);
-    envGroup.add(floor, back, left);
+    floorMesh(fx0, fx1, fz0, fz1, M.floor);
+    buildWall(-w / 2, -l / 2, w / 2, -l / 2, [], H, 0);
+    buildWall(-w / 2, l / 2, -w / 2, -l / 2, [], H, 0.0007);
   }
+  const span = Math.max(fx1 - fx0, fz1 - fz0);
+  const ground = new T.Mesh(new T.PlaneGeometry(span + 60, span + 60), M.ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true;
+  envGroup.add(ground);
+  ceiling = new T.Mesh(new T.PlaneGeometry(fx1 - fx0, fz1 - fz0), M.ceil);
+  ceiling.rotation.x = Math.PI / 2; ceiling.position.set((fx0 + fx1) / 2, H, (fz0 + fz1) / 2);
+  ceiling.castShadow = true; ceiling.visible = false;
+  envGroup.add(ceiling);
+  S3.floorBox = { x0: fx0, x1: fx1, z0: fz0, z1: fz1 };
   scene.add(envGroup);
+
+  // soarele și umbrele acoperă toată casa
+  const cx = (fx0 + fx1) / 2, cz = (fz0 + fz1) / 2, half = span / 2 + 2;
+  sun.position.set(cx - half * 0.6, half * 1.3 + 6, cz + half * 0.9);
+  sun.target.position.set(cx, 0, cz);
+  Object.assign(sun.shadow.camera, { left: -half * 1.3, right: half * 1.3, top: half * 1.3, bottom: -half * 1.3, near: 0.5, far: half * 6 + 20 });
+  sun.shadow.camera.updateProjectionMatrix();
+
   list3D().forEach(spawn3D);
-  S3.sel = null;
+  select3D(null);
 
   if (!sameSource) {
-    const m = Math.max(w, l);
-    if (S3.source === 'plan') camera.position.set(0, m * 0.85, l * 0.75);
-    else camera.position.set(w * 0.8, m * 0.8 + 1.6, l * 1.05);
-    controls.target.set(0, 0.4, 0);
+    const m = Math.max(fx1 - fx0, fz1 - fz0), k = Math.max(1, 1.4 / (camera.aspect || 1.5)); // pe ecrane înguste, camera stă mai departe
+    camera.position.set(cx, (m * 0.72 + 1.5) * k, cz + (m * 0.55 + 1) * k);
+    controls.target.set(cx, 0.4, cz);
   }
   S3.built = S3.source;
 
@@ -835,84 +1112,55 @@ function rebuild3D() {
   $('#srcPlan').disabled = !P.mpp;
   $('#srcPlan').title = P.mpp ? '' : 'Set the floor plan scale first';
   $('#roomFields').hidden = S3.source === 'plan';
+  $('#planFloorField').hidden = S3.source !== 'plan';
   $('#catalogHint').textContent = S3.source === 'plan'
     ? 'Click a piece to place it in your 3D home.'
     : 'Click a piece to place it in the 3D room.';
   updateControls();
 }
 
-// Construiește piesele 3D din forme simple (cutii, cilindri, sfere) – rapid și gratuit
-function build3D(type, c) {
-  const g = new T.Group();
-  const mat = (color) => new T.MeshStandardMaterial({ color, roughness: 0.8 });
-  const B = (w, h, d, x, y, z, color = c) => {
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(color));
-    m.position.set(x, y + h / 2, z); g.add(m);
-  };
-  const C = (rt, rb, h, x, y, z, color = c) => {
-    const m = new T.Mesh(new T.CylinderGeometry(rt, rb, h, 24), mat(color));
-    m.position.set(x, y + h / 2, z); g.add(m);
-  };
-  const S = (r, x, y, z, color) => {
-    const m = new T.Mesh(new T.SphereGeometry(r, 20, 16), mat(color));
-    m.position.set(x, y, z); g.add(m);
-  };
-  const legs = (sx, sz, h, s = 0.05, color = DARK) => {
-    for (const a of [-1, 1]) for (const b of [-1, 1]) B(s, h, s, (a * sx) / 2, 0, (b * sz) / 2, color);
-  };
-  switch (type) {
-    case 'canapea':
-      legs(2.0, 0.8, 0.1); B(2.1, 0.25, 0.9, 0, 0.1, 0); B(1.74, 0.15, 0.7, 0, 0.35, 0.08, shade(c, 18));
-      B(2.1, 0.45, 0.2, 0, 0.35, -0.35); B(0.18, 0.3, 0.9, -0.96, 0.35, 0); B(0.18, 0.3, 0.9, 0.96, 0.35, 0); break;
-    case 'fotoliu':
-      legs(0.75, 0.75, 0.1); B(0.85, 0.25, 0.85, 0, 0.1, 0); B(0.5, 0.15, 0.6, 0, 0.35, 0.08, shade(c, 18));
-      B(0.85, 0.45, 0.18, 0, 0.35, -0.335); B(0.17, 0.3, 0.85, -0.34, 0.35, 0); B(0.17, 0.3, 0.85, 0.34, 0.35, 0); break;
-    case 'masa':
-      legs(1.5, 0.8, 0.7, 0.06, shade(c, -30)); B(1.6, 0.05, 0.9, 0, 0.7, 0); break;
-    case 'scaun':
-      legs(0.4, 0.4, 0.42, 0.04, shade(c, -30)); B(0.45, 0.05, 0.45, 0, 0.42, 0, shade(c, 15)); B(0.45, 0.45, 0.04, 0, 0.47, -0.205); break;
-    case 'pat':
-      legs(1.5, 1.9, 0.05, 0.06); B(1.6, 0.3, 2.0, 0, 0.05, 0, shade(c, -30)); B(1.52, 0.2, 1.92, 0, 0.35, 0, '#f3efe8');
-      B(1.56, 0.06, 1.3, 0, 0.52, 0.33); B(0.5, 0.1, 0.3, -0.4, 0.55, -0.75, '#ffffff'); B(0.5, 0.1, 0.3, 0.4, 0.55, -0.75, '#ffffff');
-      B(1.6, 0.9, 0.08, 0, 0.05, -0.98, shade(c, -30)); break;
-    case 'dulap':
-      legs(1.1, 0.5, 0.05); B(1.2, 2.0, 0.6, 0, 0.05, 0); B(0.01, 1.9, 0.01, 0, 0.1, 0.3, DARK);
-      B(0.02, 0.25, 0.03, -0.06, 1.0, 0.31, '#999'); B(0.02, 0.25, 0.03, 0.06, 1.0, 0.31, '#999'); break;
-    case 'planta':
-      C(0.18, 0.13, 0.35, 0, 0, 0); S(0.3, 0, 0.72, 0, '#4f7d3a'); S(0.2, 0.12, 0.98, 0.05, '#5f9145'); break;
-    case 'lampa':
-      C(0.18, 0.18, 0.03, 0, 0, 0, '#333'); C(0.015, 0.015, 1.4, 0, 0.03, 0, '#444'); C(0.15, 0.25, 0.3, 0, 1.35, 0); break;
-    case 'covor':
-      B(2.0, 0.01, 1.4, 0, 0, 0); break;
-    case 'tv':
-      legs(1.5, 0.3, 0.05); B(1.6, 0.5, 0.4, 0, 0.05, 0); B(0.3, 0.05, 0.2, 0, 0.55, -0.05, '#1d1f24');
-      B(1.1, 0.65, 0.05, 0, 0.6, -0.05, '#1d1f24'); break;
-  }
-  return g;
+// ---- Mobila ----
+function getModel(type) {
+  return models[type] ??= gltf.loadAsync(KIT + type + '.glb').then((g) => {
+    const root = g.scene;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const swap = (m) => (m.name === 'glass' ? glassMat : mat(m.name || '_defaultMat', m));
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+      o.castShadow = true; o.receiveShadow = true;
+    });
+    const b = new T.Box3().setFromObject(root), c = b.getCenter(new T.Vector3());
+    root.position.set(-c.x, -b.min.y, -c.z);
+    return root;
+  });
 }
 
-function spawn3D(it) {
-  const g = build3D(it.type, it.color);
+async function spawn3D(it) {
+  const gen = S3.gen;
+  let root;
+  try { root = await getModel(it.type); } catch { return; }
+  if (gen !== S3.gen || it.obj || !list3D().includes(it)) return;
+  const g = new T.Group();
+  g.add(root.clone());
+  g.scale.setScalar(KC.scale);
   const { x, z } = getXZ(it);
-  g.position.set(x, 0, z);
+  g.position.set(x, it.y || 0, z);
   g.rotation.y = it.rot;
   g.traverse((o) => { if (o.isMesh) o.userData.root = g; });
   g.userData.item = it;
-  // „obj” e ascuns, ca să nu fie salvat odată cu proiectul
-  Object.defineProperty(it, 'obj', { value: g, writable: true, configurable: true, enumerable: false });
+  setObj(it, g);
   spawned.add(g);
   scene.add(g);
+  queueLamps();
 }
 
 function select3D(it) {
   S3.sel = it;
-  for (const i of list3D()) {
-    i.obj?.traverse((o) => { if (o.isMesh) o.material.emissive.set(i === it ? 0x5a2e10 : 0x000000); });
-  }
+  selBox.visible = !!it?.obj;
   updateControls();
 }
 
-function save3D() { store('casamea-3d', { room: S3.room, items: S3.items }); }
+function save3D() { store('casamea-3d', { room: S3.room, items: S3.items, style: S3.style }); }
 
 function setPointer(e) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -920,18 +1168,38 @@ function setPointer(e) {
   raycaster.setFromCamera(pointer, camera);
 }
 
+// suprafețele pe care se pot pune lucruri mici (mese, blaturi, noptiere): [x0, x1, z0, z1, înălțime]
+function supportTops(skip) {
+  const tops = [];
+  for (const i of list3D()) {
+    if (i === skip || !i.obj) continue;
+    const d = KC.items[i.type];
+    if (!d || d.onTop || d.flat || d.wallY) continue;
+    const b = new T.Box3().setFromObject(i.obj);
+    if (b.max.y > 0.15 && b.max.y < 1.3) tops.push([b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]);
+  }
+  return tops;
+}
+const topAt = (tops, x, z) => tops.reduce((h, t) => (x >= t[0] && x <= t[1] && z >= t[2] && z <= t[3] && t[4] > h ? t[4] : h), 0);
+
 function onDown3D(e) {
   if (!S3.ready) return;
+  if (S3.walk) { startLook(e); return; }
+  if (e.target.closest('.joy')) return;
   setPointer(e);
   const hits = raycaster.intersectObjects(list3D().map((i) => i.obj).filter(Boolean), true);
   if (!hits.length) { select3D(null); return; } // lăsăm OrbitControls să rotească scena
+  e.stopPropagation();
   const g = hits[0].object.userData.root;
   const it = g.userData.item;
   select3D(it);
   controls.enabled = false;
   const p = new T.Vector3();
+  floorPlane.constant = 0;
   if (!raycaster.ray.intersectPlane(floorPlane, p)) p.set(g.position.x, 0, g.position.z);
   const off = { x: g.position.x - p.x, z: g.position.z - p.z };
+  const onTop = KC.items[it.type]?.onTop;
+  const tops = onTop ? supportTops(it) : null;
   const el = renderer.domElement;
   el.setPointerCapture(e.pointerId);
   const move = (ev) => {
@@ -939,7 +1207,8 @@ function onDown3D(e) {
     if (raycaster.ray.intersectPlane(floorPlane, p)) {
       setXZ(it, p.x + off.x, p.z + off.z);
       const q = getXZ(it);
-      g.position.set(q.x, 0, q.z);
+      if (onTop) it.y = topAt(tops, q.x, q.z);
+      g.position.set(q.x, it.y || 0, q.z);
     }
   };
   const up = () => {
@@ -948,6 +1217,7 @@ function onDown3D(e) {
     el.removeEventListener('pointerup', up);
     el.removeEventListener('pointercancel', up);
     saveActive();
+    queueLamps();
   };
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerup', up);
@@ -956,23 +1226,235 @@ function onDown3D(e) {
 
 async function add3D(type) {
   if (!(await init3D())) return;
-  const it = { type, color: CATALOG[type].color, rot: 0 };
-  const b = bounds3D();
-  setXZ(it, rand(-b.w / 6, b.w / 6), rand(-b.l / 6, b.l / 6));
+  const d = KC.items[type];
+  const it = { type, rot: 0, y: d.wallY || 0 };
+  const t = controls.target;
+  setXZ(it, t.x + rand(-0.4, 0.4), t.z + rand(-0.4, 0.4));
   list3D().push(it);
-  spawn3D(it);
+  await spawn3D(it);
+  if (d.onTop && it.obj) {
+    const q = getXZ(it);
+    it.y = topAt(supportTops(it), q.x, q.z);
+    it.obj.position.y = it.y;
+  }
   select3D(it);
   saveActive();
 }
 
 function delete3D() {
   if (!S3.sel) return;
-  scene.remove(S3.sel.obj);
-  spawned.delete(S3.sel.obj);
+  if (S3.sel.obj) { scene.remove(S3.sel.obj); spawned.delete(S3.sel.obj); }
   if (S3.source === 'plan') P.items = P.items.filter((i) => i !== S3.sel);
   else S3.items = S3.items.filter((i) => i !== S3.sel);
   select3D(null);
   saveActive();
+  queueLamps();
+}
+
+// ---- Stil cu tranziție lină ----
+function applyStyle(s, instant) {
+  const p = PAL[s];
+  if (instant || !S3.ready) {
+    for (const k in p) if (M[k] && typeof p[k] === 'string' && p[k][0] === '#') M[k].color.set(p[k]);
+    bgDay.set(p.bg);
+    for (const n of METALS) if (M[n]) { M[n].metalness = p.metalness; M[n].roughness = 0.75 - 0.4 * p.metalness; }
+    M.floor.map = TEX[p.floorTex]; M.floor.needsUpdate = true;
+    if (!S3.eve) scene.background.copy(bgDay);
+    return;
+  }
+  const from = {};
+  for (const k in p) if (M[k]) from[k] = M[k].color.clone();
+  S3.fade = { t: 0, from, bg: bgDay.clone(), metal: M.metal?.metalness ?? 0.25, swapped: false };
+}
+function setStyle3D(s) {
+  if (!PAL[s] || s === S3.style) return;
+  S3.style = s;
+  document.querySelectorAll('#styleSeg button').forEach((b) => b.classList.toggle('active', b.dataset.style === s));
+  applyStyle(s, false);
+  toast(STYLE_NAMES[s]);
+  save3D();
+}
+function stepFade(dt) {
+  const f = S3.fade;
+  if (!f) return;
+  f.t = Math.min(1, f.t + dt / 0.8);
+  const e = f.t * f.t * (3 - 2 * f.t), p = PAL[S3.style];
+  for (const k in f.from) M[k].color.copy(f.from[k]).lerp(new T.Color(p[k]), e);
+  bgDay.copy(f.bg).lerp(new T.Color(p.bg), e);
+  for (const n of METALS) if (M[n]) { M[n].metalness = f.metal + (p.metalness - f.metal) * e; M[n].roughness = 0.75 - 0.4 * M[n].metalness; }
+  if (!f.swapped && f.t >= 0.5) { M.floor.map = TEX[p.floorTex]; M.floor.needsUpdate = true; f.swapped = true; }
+  if (f.t >= 1) S3.fade = null;
+}
+
+// ---- Seara: lămpile din casă se aprind ----
+let lampTimer;
+function queueLamps() { clearTimeout(lampTimer); lampTimer = setTimeout(refreshLamps, 50); }
+function refreshLamps() {
+  lampLights.forEach((l) => scene.remove(l));
+  lampLights = [];
+  const lamps = list3D().filter((i) => i.obj && /^lamp/.test(i.type)).slice(0, 8);
+  for (const it of lamps) {
+    const b = new T.Box3().setFromObject(it.obj), c = b.getCenter(new T.Vector3());
+    const l = new T.PointLight(0xffc983, 0, 6.5, 1.6);
+    l.position.set(c.x, /Ceiling/.test(it.type) ? b.min.y - 0.1 : b.max.y - 0.1, c.z);
+    scene.add(l);
+    lampLights.push(l);
+  }
+}
+const NIGHT = '#141a24';
+function stepEvening(dt) {
+  S3.eve += Math.sign(S3.eveTarget - S3.eve) * Math.min(Math.abs(S3.eveTarget - S3.eve), dt / 0.8);
+  const e = S3.eve;
+  sun.intensity = 2.4 + (0.04 - 2.4) * e;
+  hemi.intensity = 1.6 + (0.18 - 1.6) * e;
+  renderer.toneMappingExposure = S3.walk ? 1.25 - 0.2 * e : 1;
+  for (const l of lampLights) l.intensity = 3.2 * e;
+  M.lamp.emissive.copy(M.lamp.color); M.lamp.emissiveIntensity = 1.6 * e;
+  scene.background.copy(bgDay).lerp(new T.Color(NIGHT), e);
+  // o casă fără lămpi primește o lumină caldă slabă, ca să nu fie complet întuneric
+  if (e > 0 && !lampLights.length) hemi.intensity = Math.max(hemi.intensity, 0.45);
+}
+
+// ---- Plimbă-te prin casă (la înălțimea ochilor, cu pereți și mobilă solide) ----
+const keys = new Set();
+const stick = { x: 0, y: 0, id: null };
+let look = null;
+function setupWalkControls() {
+  addEventListener('keydown', (e) => {
+    if (!S3.walk || ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    keys.add(e.code);
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+    if (e.key === 'Escape') exitWalk();
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  const joy = $('#joy'), knob = joy.querySelector('.k');
+  const moveStick = (e) => {
+    const r = joy.getBoundingClientRect(), max = 38;
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy);
+    if (d > max) { dx *= max / d; dy *= max / d; }
+    stick.x = dx / max; stick.y = dy / max;
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+  };
+  joy.addEventListener('pointerdown', (e) => { e.stopPropagation(); stick.id = e.pointerId; joy.setPointerCapture(e.pointerId); moveStick(e); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) moveStick(e); });
+  const end = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  const el = renderer.domElement;
+  el.addEventListener('pointermove', (e) => {
+    if (!look || e.pointerId !== look.id) return;
+    S3.walk.yaw -= (e.clientX - look.x) * 0.0045;
+    S3.walk.pitch = clamp(S3.walk.pitch - (e.clientY - look.y) * 0.0035, -1.1, 1.1);
+    look.x = e.clientX; look.y = e.clientY;
+  });
+  const endLook = (e) => { if (look && e.pointerId === look.id) look = null; };
+  el.addEventListener('pointerup', endLook); el.addEventListener('pointercancel', endLook);
+}
+function startLook(e) {
+  if (e.target.closest('.joy')) return;
+  e.stopPropagation();
+  look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  renderer.domElement.setPointerCapture(e.pointerId);
+}
+function furnitureCols() {
+  const out = [];
+  for (const i of list3D()) {
+    if (!i.obj) continue;
+    const d = KC.items[i.type];
+    if (!d || d.flat) continue;
+    const b = new T.Box3().setFromObject(i.obj);
+    if (b.max.y - b.min.y < 0.05 || b.min.y > 1.75) continue;
+    out.push([b.min.x + 0.04, b.max.x - 0.04, b.min.z + 0.04, b.max.z - 0.04]);
+  }
+  return out;
+}
+function blocked(x, z) {
+  const fb = S3.floorBox;
+  if (x < fb.x0 - 6 || x > fb.x1 + 6 || z < fb.z0 - 6 || z > fb.z1 + 6) return true;
+  for (const c of wallCols) {
+    if (c.y0 > 1.75 || c.y1 < 0.1) continue;
+    const vx = c.bx - c.ax, vz = c.bz - c.az, L2 = vx * vx + vz * vz || 1;
+    const t = clamp(((x - c.ax) * vx + (z - c.az) * vz) / L2, 0, 1);
+    if (Math.hypot(x - (c.ax + vx * t), z - (c.az + vz * t)) < BODY_R + c.half) return true;
+  }
+  for (const [x0, x1, z0, z1] of S3.walk.cols) {
+    const dx = x - clamp(x, x0, x1), dz = z - clamp(z, z0, z1);
+    if (dx * dx + dz * dz < BODY_R * BODY_R) return true;
+  }
+  return false;
+}
+// intrăm pe ușa cea mai depărtată de centru (de obicei cea de la intrare), cu fața spre interior
+function doorStart() {
+  if (S3.source !== 'plan') return null;
+  const { w, l } = bounds3D(), fb = S3.floorBox, cx = (fb.x0 + fb.x1) / 2, cz = (fb.z0 + fb.z1) / 2;
+  let best = null;
+  for (const o of P.openings) {
+    const s = P.walls[o.w];
+    if (o.kind !== 'door' || !s) continue;
+    const x1 = (s[0] - 0.5) * w, z1 = (s[1] - 0.5) * l, x2 = (s[2] - 0.5) * w, z2 = (s[3] - 0.5) * l;
+    const L = Math.hypot(x2 - x1, z2 - z1) || 1, px = x1 + (x2 - x1) * o.t, pz = z1 + (z2 - z1) * o.t;
+    let nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
+    if ((cx - px) * nx + (cz - pz) * nz < 0) { nx = -nx; nz = -nz; }
+    const d = Math.hypot(px - cx, pz - cz);
+    if (!best || d > best.d) best = { d, x: px + nx * 0.7, z: pz + nz * 0.7, yaw: Math.atan2(-nx, -nz) };
+  }
+  return best;
+}
+function enterWalk() {
+  if (!S3.ready || S3.walk) return;
+  select3D(null);
+  const fb = S3.floorBox, door = doorStart();
+  let x = door ? door.x : clamp(controls.target.x, fb.x0 + 0.3, fb.x1 - 0.3), z = door ? door.z : clamp(controls.target.z, fb.z0 + 0.3, fb.z1 - 0.3);
+  const dir = new T.Vector3(); camera.getWorldDirection(dir);
+  S3.walk = { yaw: door ? door.yaw : Math.atan2(-dir.x, -dir.z), pitch: -0.05, back: { pos: camera.position.clone(), target: controls.target.clone() }, cols: furnitureCols() };
+  // dacă punctul de start e în perete sau în mobilă, căutăm un loc liber în apropiere
+  if (blocked(x, z)) {
+    outer: for (let r = 0.3; r < 4; r += 0.3) for (let a = 0; a < 6.28; a += 0.5) {
+      const nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+      if (!blocked(nx, nz)) { x = nx; z = nz; break outer; }
+    }
+  }
+  Object.assign(S3.walk, { x, z });
+  controls.enabled = false;
+  ceiling.visible = !$('#lowWalls').checked;
+  $('#btnWalk').classList.add('active');
+  $('#btnWalk').textContent = '✋ Stop walking';
+  $('#joy').hidden = !matchMedia('(pointer:coarse)').matches;
+  toast(matchMedia('(pointer:coarse)').matches ? 'Move with the stick · drag to look around' : 'Arrow keys or WASD to move · drag to look · Esc to stop');
+  updateControls();
+}
+function exitWalk() {
+  const w = S3.walk;
+  if (!w) return;
+  S3.walk = null;
+  look = null; keys.clear();
+  camera.position.copy(w.back.pos);
+  controls.target.copy(w.back.target);
+  camera.lookAt(controls.target);
+  controls.enabled = true;
+  if (ceiling) ceiling.visible = false;
+  $('#btnWalk').classList.remove('active');
+  $('#btnWalk').textContent = '🚶 Walk inside';
+  $('#joy').hidden = true;
+  updateControls();
+}
+function stepWalk(dt) {
+  const w = S3.walk;
+  let f = stick.y ? -stick.y : 0, s = stick.x;
+  if (keys.has('ArrowUp') || keys.has('KeyW')) f += 1;
+  if (keys.has('ArrowDown') || keys.has('KeyS')) f -= 1;
+  if (keys.has('ArrowLeft') || keys.has('KeyA')) s -= 1;
+  if (keys.has('ArrowRight') || keys.has('KeyD')) s += 1;
+  const len = Math.hypot(f, s);
+  if (len > 1) { f /= len; s /= len; }
+  const sp = (keys.has('ShiftLeft') ? 2.6 : 1.5) * dt;
+  const sy = Math.sin(w.yaw), cy = Math.cos(w.yaw);
+  const mx = (-sy * f + cy * s) * sp, mz = (-cy * f - sy * s) * sp;
+  if (!blocked(w.x + mx, w.z)) w.x += mx;
+  if (!blocked(w.x, w.z + mz)) w.z += mz;
+  camera.position.set(w.x, EYE, w.z);
+  camera.quaternion.setFromEuler(new T.Euler(w.pitch, w.yaw, 0, 'YXZ'));
 }
 
 function onRoomSize() {
@@ -986,15 +1468,25 @@ function onRoomSize() {
 }
 $('#roomW').addEventListener('change', onRoomSize);
 $('#roomL').addEventListener('change', onRoomSize);
-$('#lowWalls').addEventListener('change', () => { if (S3.ready) { const s = S3.built; rebuild3D(); S3.built = s; } });
-document.querySelectorAll('.seg button').forEach((b) => {
+const keepView = () => { if (S3.ready) { const s = S3.built; rebuild3D(); S3.built = s; } };
+$('#lowWalls').addEventListener('change', keepView);
+$('#planFloor').addEventListener('change', keepView);
+document.querySelectorAll('[data-src]').forEach((b) => {
   b.onclick = () => { S3.source = b.dataset.src; rebuild3D(); };
 });
+document.querySelectorAll('#styleSeg button').forEach((b) => { b.onclick = () => setStyle3D(b.dataset.style); });
+$('#btnWalk').onclick = () => (S3.walk ? exitWalk() : enterWalk());
+$('#btnEvening').onclick = () => {
+  S3.eveTarget = S3.eveTarget ? 0 : 1;
+  $('#btnEvening').classList.toggle('active', !!S3.eveTarget);
+  $('#btnEvening').textContent = S3.eveTarget ? '☀️ Day' : '🌙 Evening';
+  refreshLamps();
+};
 
 $('#btnRotate3d').onclick = () => {
   if (!S3.sel) return;
   S3.sel.rot = (S3.sel.rot + Math.PI / 4) % (Math.PI * 2);
-  S3.sel.obj.rotation.y = S3.sel.rot;
+  if (S3.sel.obj) S3.sel.obj.rotation.y = S3.sel.rot;
   saveActive();
 };
 $('#btnDelete3d').onclick = delete3D;
@@ -1014,10 +1506,11 @@ $('#btnClear3d').onclick = () => {
     return;
   }
   clearArmed = false;
-  list3D().forEach((i) => scene.remove(i.obj));
+  list3D().forEach((i) => i.obj && scene.remove(i.obj));
   if (S3.source === 'plan') P.items = []; else S3.items = [];
   select3D(null);
   saveActive();
+  queueLamps();
 };
 
 // =====================================================================
@@ -1027,43 +1520,63 @@ function selected() { return mode === 'plan' ? P.sel : mode === 'foto' ? S2.sel 
 
 function updateControls() {
   ['#btnDelete2d', '#btnFlip2d', '#btnFront2d'].forEach((s) => ($(s).disabled = !S2.sel));
-  ['#btnDelete3d', '#btnRotate3d'].forEach((s) => ($(s).disabled = !S3.sel));
+  ['#btnDelete3d', '#btnRotate3d'].forEach((s) => ($(s).disabled = !S3.sel || !!S3.walk));
   ['#btnDeletePlan', '#btnRotatePlan'].forEach((s) => ($(s).disabled = !P.sel));
-  const sel = selected();
-  $('#colorPick').disabled = !sel;
-  if (sel) $('#colorPick').value = sel.color;
+  // culoarea se alege doar pe poză; în plan și în 3D culorile vin din stilul ales
+  $('.color-row').hidden = mode !== 'foto';
+  $('#colorPick').disabled = !S2.sel;
+  if (S2.sel) $('#colorPick').value = S2.sel.color;
 }
 
 $('#colorPick').addEventListener('input', (e) => {
-  const sel = selected();
-  if (!sel) return;
+  const sel = S2.sel;
+  if (mode !== 'foto' || !sel) return;
   sel.color = e.target.value;
-  if (mode === 'foto') {
-    const el = [...stage.querySelectorAll('.item')].find((x) => x._item === sel);
-    if (el) el.querySelector('img').src = svgURL(sel.type, sel.color);
-    save2D();
-  } else if (mode === 'plan') {
-    const el = [...planStage.querySelectorAll('.pitem')].find((x) => x._item === sel);
-    if (el) el.querySelector('img').src = topURL(sel.type, sel.color);
-    savePlan();
-  } else {
-    scene.remove(sel.obj);
-    spawned.delete(sel.obj);
-    spawn3D(sel);
-    select3D(sel);
-    saveActive();
-  }
+  const el = [...stage.querySelectorAll('.item')].find((x) => x._item === sel);
+  if (el) el.querySelector('img').src = svgURL(sel.type, sel.color);
+  save2D();
 });
 
-// Catalogul din stânga
+// Catalogul din stânga: pe poză piesele desenate, în plan și în 3D modelele Kenney, pe categorii
 const itemsBox = $('#items');
-for (const [type, d] of Object.entries(CATALOG)) {
-  const b = document.createElement('button');
-  b.className = 'cat-item';
-  b.title = `${TOP[type].size[0]} × ${TOP[type].size[1]} m`;
-  b.innerHTML = `<img src="${svgURL(type, d.color)}" alt=""><span>${d.name}</span>`;
-  b.onclick = () => (mode === 'plan' ? addPlan(type) : mode === 'foto' ? add2D(type) : add3D(type));
-  itemsBox.appendChild(b);
+let catTab = 0;
+function renderCatalog() {
+  itemsBox.textContent = '';
+  const tabs = $('#catTabs');
+  tabs.textContent = '';
+  if (mode === 'foto' || !KC) {
+    tabs.hidden = true;
+    for (const [type, d] of Object.entries(CATALOG)) {
+      const b = document.createElement('button');
+      b.className = 'cat-item';
+      b.title = `${TOP[type].size[0]} × ${TOP[type].size[1]} m`;
+      b.innerHTML = `<img src="${svgURL(type, d.color)}" alt=""><span>${d.name}</span>`;
+      b.onclick = () => add2D(type);
+      itemsBox.appendChild(b);
+    }
+    return;
+  }
+  tabs.hidden = false;
+  KC.categories.forEach(([name], i) => {
+    const t = document.createElement('button');
+    t.textContent = name;
+    t.classList.toggle('active', i === catTab);
+    t.onclick = () => { catTab = i; renderCatalog(); };
+    tabs.appendChild(t);
+  });
+  for (const type of KC.categories[catTab][1]) {
+    const d = KC.items[type];
+    const b = document.createElement('button');
+    b.className = 'cat-item';
+    b.title = `${d.size[0].toFixed(2)} × ${d.size[1].toFixed(2)} m`;
+    const img = document.createElement('img');
+    img.src = KIT + 'thumbs/' + type + '.webp'; img.alt = ''; img.loading = 'lazy';
+    const span = document.createElement('span');
+    span.textContent = d.name;
+    b.append(img, span);
+    b.onclick = () => (mode === 'plan' ? addPlan(type) : add3D(type));
+    itemsBox.appendChild(b);
+  }
 }
 
 // Comutarea între moduri
@@ -1079,6 +1592,8 @@ document.querySelectorAll('.tab').forEach((tab) => {
     $('#fotoView').classList.toggle('active', mode === 'foto');
     $('#view3d').classList.toggle('active', mode === '3d');
     if (HINTS[mode]) $('#catalogHint').textContent = HINTS[mode];
+    if (mode !== '3d' && S3.walk) exitWalk();
+    renderCatalog();
     if (mode === 'plan') renderPlan();
     if (mode === '3d' && (await init3D())) { resize3D(); rebuild3D(); }
     updateControls();
@@ -1111,13 +1626,22 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#
 
 // Pornire: reîncarcă proiectele salvate sau exemplele demonstrative
 (async () => {
+  try { KC = await fetch(KIT + 'catalog.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch { KC = { scale: 1.9, categories: [], items: {} }; toast("Couldn't load the furniture catalogue. Check your connection and reload."); }
+  renderCatalog();
   const sp = recall('casamea-plan');
   if (sp && !sp.isDemo && sp.img) {
     await setPlanImage(sp.img, sp.natW, sp.natH);
-    Object.assign(P, { mpp: sp.mpp, isDemo: false, walls: sp.walls || [], items: sp.items || [] });
+    Object.assign(P, { mpp: sp.mpp, isDemo: false, walls: sp.walls || [], openings: sp.openings || [], items: migrateItems(sp.items) });
   } else {
     await setPlanImage(demoPlan(), 1200, 800);
-    Object.assign(P, { mpp: 0.01, isDemo: true, walls: sp?.walls?.length ? sp.walls : DEMO_WALLS, items: sp?.items?.length ? sp.items : DEMO_ITEMS.map((i) => ({ ...i })) });
+    const own = sp?.walls?.length;
+    Object.assign(P, {
+      mpp: 0.01, isDemo: true,
+      walls: own ? sp.walls : DEMO_WALLS,
+      openings: own ? sp.openings || [] : DEMO_OPENINGS.map((o) => ({ ...o })),
+      items: sp?.items?.length ? migrateItems(sp.items) : DEMO_ITEMS.map((i) => ({ ...i })),
+    });
   }
   renderPlan();
 

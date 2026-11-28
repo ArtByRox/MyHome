@@ -66,6 +66,16 @@ main {
 }
 .cat-item:hover { border-color: var(--accent); background: var(--accent-soft); }
 .cat-item img { height: 42px; max-width: 80px; object-fit: contain; }
+.cat-item span { text-align: center; line-height: 1.2; }
+.cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.cat-tabs[hidden] { display: none; }
+.cat-tabs button {
+  border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px;
+  padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.cat-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#catalog .grid { max-height: calc(100vh - 260px); overflow-y: auto; }
+.color-row[hidden] { display: none; }
 .color-row {
   display: flex; align-items: center; justify-content: space-between;
   margin-top: 14px; font-size: 13px; gap: 8px;
@@ -145,6 +155,7 @@ main {
 .pitem { position: absolute; cursor: grab; touch-action: none; }
 .pitem img { width: 100%; height: 100%; display: block; pointer-events: none; }
 .pitem.selected { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.pitem.raised img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 .pitem.selected .h-rotate { display: block; left: 50%; top: -30px; margin-left: -9px; border-radius: 50%; cursor: grab; }
 #planStage.drawing .pitem { pointer-events: none; }
 
@@ -164,6 +175,14 @@ main {
   touch-action: none;
 }
 #canvas3d canvas { display: block; }
+.btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.joy {
+  position: absolute; left: 18px; bottom: 18px; width: 112px; height: 112px; border-radius: 50%;
+  background: rgba(30,25,20,.35); border: 1px solid rgba(255,255,255,.4); touch-action: none;
+}
+.joy[hidden] { display: none; }
+.joy .k { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: #fff; opacity: .9; pointer-events: none; }
+#planFloorField[hidden], #roomFields[hidden] { display: none; }
 .loading, .err { padding: 20px; color: var(--muted); }
 .err { color: var(--danger); }
 
@@ -186,7 +205,8 @@ main {
 /* ---- Telefon ---- */
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; padding: 10px; }
-  .grid { grid-template-columns: repeat(5, 1fr); }
+  .grid { grid-template-columns: repeat(4, 1fr); }
+  #catalog .grid { max-height: 220px; }
   .cat-item img { height: 30px; }
   #stage { width: 100%; }
   #canvas3d { height: 60vh; }
