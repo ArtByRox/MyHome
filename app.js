@@ -246,6 +246,7 @@ const fromCatalog = () => (isPhone() ? 'with “+ Add furniture”' : 'from the 
 // 2. MODUL „PE POZA TA” (2D)
 // =====================================================================
 const stage = $('#stage');
+stage.tabIndex = -1;
 const S2 = { photo: null, isDemo: true, items: [], sel: null };
 
 // Desenează o cameră demonstrativă, ca aplicația să meargă și fără poză
@@ -294,6 +295,7 @@ function styleItem(el, it) {
 }
 
 function render2D() {
+  const hadFocus = document.activeElement?.classList.contains('item');
   stage.querySelectorAll('.item').forEach((e) => e.remove());
   for (const it of S2.items) {
     const d = CATALOG[it.type];
@@ -305,9 +307,13 @@ function render2D() {
       style="transform:scaleX(${it.flip ? -1 : 1})"><span class="h-resize"></span><span class="h-rotate"></span>`;
     styleItem(el, it);
     el.addEventListener('pointerdown', (e) => startDrag2D(e, it, el));
+    // tastatură: piesa se alege cu Tab și are nume pentru cititoarele de ecran
+    el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', d.name);
+    el.addEventListener('focus', () => { if (S2.sel !== it) { S2.sel = it; markSelected2D(); } });
     stage.appendChild(el);
   }
   markSelected2D();
+  if (hadFocus) (stage.querySelector('.item.selected') || stage).focus({ preventScroll: true });
 }
 
 function markSelected2D() {
@@ -438,6 +444,7 @@ $('#btnExport2d').onclick = async () => {
 // =====================================================================
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
 const planStage = $('#planStage');
+planStage.tabIndex = -1;
 const planSvg = $('#planSvg');
 const P = {
   img: null, natW: 0, natH: 0, mpp: null,   // mpp = metri per pixel din plan
@@ -1092,6 +1099,7 @@ function stylePItem(el, it) {
 }
 
 function renderPlan() {
+  const hadFocus = document.activeElement?.classList.contains('pitem');
   planStage.querySelectorAll('.pitem').forEach((e) => e.remove());
   if (P.mpp) {
     for (const it of P.items) {
@@ -1104,12 +1112,16 @@ function renderPlan() {
       el.innerHTML = `<img src="${kTop(it.type)}" alt="" draggable="false"><span class="h-rotate"></span>`;
       stylePItem(el, it);
       el.addEventListener('pointerdown', (e) => dragPlan(e, it, el));
+      // tastatură: piesa se alege cu Tab și are nume pentru cititoarele de ecran
+      el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${kName(it.type)}, ${w.toFixed(2)} × ${d.toFixed(2)} m`);
+      el.addEventListener('focus', () => { if (P.tool === 'select' && P.sel !== it) { P.sel = it; markPlanSel(); } });
       planStage.appendChild(el);
     }
   }
   renderWalls();
   markPlanSel();
   updatePlanHint();
+  if (hadFocus) (planStage.querySelector('.pitem.selected') || planStage).focus({ preventScroll: true });
 }
 
 function markPlanSel() {
@@ -1964,15 +1976,19 @@ $('#colorPick').addEventListener('input', (e) => {
 const itemsBox = $('#items');
 // ---- Catalogul ca panou, pe telefon ----
 const catalogEl = $('#catalog');
+// cât e deschis panoul, restul paginii nu primește focus (Tab rămâne în panou)
+const behindSheet = () => document.querySelectorAll('header, .view, #selBar, #btnCatalog');
 function openCatalog() {
   catalogEl.classList.add('open');
   $('#btnCatalog').setAttribute('aria-expanded', 'true');
+  behindSheet().forEach((el) => (el.inert = true));
   $('#catalogClose').focus();
 }
 function closeCatalog(returnFocus = true) {
   if (!catalogEl.classList.contains('open')) return;
   catalogEl.classList.remove('open');
   $('#btnCatalog').setAttribute('aria-expanded', 'false');
+  behindSheet().forEach((el) => (el.inert = false));
   if (returnFocus && isPhone()) $('#btnCatalog').focus({ preventScroll: true });
 }
 $('#btnCatalog').onclick = () => (catalogEl.classList.contains('open') ? closeCatalog() : openCatalog());
@@ -2067,6 +2083,29 @@ document.addEventListener('keydown', (e) => {
   }
   if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  // Săgețile mută piesa aleasă: 5 cm pe plan (25 cm cu Shift), 1% pe poză (5% cu Shift).
+  // Doar când focusul e pe piesă, pe plan/poză sau nicăieri; pe butoane și file săgețile rămân ale lor.
+  const ae = document.activeElement;
+  const free = ae === document.body || ae === planStage || ae === stage || ae.classList.contains('pitem') || ae.classList.contains('item');
+  if (e.key.startsWith('Arrow') && free) {
+    const dx = (e.key === 'ArrowRight') - (e.key === 'ArrowLeft'), dy = (e.key === 'ArrowDown') - (e.key === 'ArrowUp');
+    if (mode === 'plan' && P.sel && P.tool === 'select') {
+      const step = e.shiftKey ? 0.25 : 0.05;
+      P.sel.u = clamp(P.sel.u + (dx * step) / planW(), 0, 1);
+      P.sel.v = clamp(P.sel.v + (dy * step) / planH(), 0, 1);
+      const el = [...planStage.querySelectorAll('.pitem')].find((x) => x._item === P.sel);
+      if (el) stylePItem(el, P.sel);
+      savePlan(); e.preventDefault();
+    } else if (mode === 'foto' && S2.sel) {
+      const step = e.shiftKey ? 5 : 1;
+      S2.sel.x = clamp(S2.sel.x + dx * step, 0, 100);
+      S2.sel.y = clamp(S2.sel.y + dy * step, 0, 100);
+      const el = [...stage.querySelectorAll('.item')].find((x) => x._item === S2.sel);
+      if (el) styleItem(el, S2.sel);
+      save2D(); e.preventDefault();
+    }
+    return;
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (mode === 'plan') deletePlan(); else if (mode === 'foto') delete2D(); else delete3D();
   }

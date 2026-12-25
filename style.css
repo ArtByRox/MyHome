@@ -143,6 +143,9 @@ body.has-sel main { padding-bottom: calc(16px + var(--sel-h, 0px)); }
 .item { position: absolute; cursor: grab; touch-action: none; }
 .item img { width: 100%; height: 100%; display: block; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.25)); }
 .item.selected { outline: 2px dashed var(--accent); outline-offset: 4px; }
+/* piesa cu focus din tastatură */
+.item:focus-visible, .pitem:focus-visible { outline: 3px solid #1f6feb; outline-offset: 4px; }
+#stage:focus, #planStage:focus { outline: none; }
 .h-resize, .h-rotate { display: none; position: absolute; width: 18px; height: 18px; background: #fff; border: 2px solid var(--accent); }
 .item.selected .h-resize { display: block; right: -12px; bottom: -12px; border-radius: 4px; cursor: nwse-resize; }
 .item.selected .h-rotate { display: block; left: 50%; top: -34px; margin-left: -9px; border-radius: 50%; cursor: grab; }
