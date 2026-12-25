@@ -1520,14 +1520,18 @@ function rebuild3D() {
   Object.assign(sun.shadow.camera, { left: -half * 1.3, right: half * 1.3, top: half * 1.3, bottom: -half * 1.3, near: 0.5, far: half * 6 + 20 });
   sun.shadow.camera.updateProjectionMatrix();
 
-  list3D().forEach(spawn3D);
+  // mobila se încarcă piesă cu piesă; numărătoarea de sus spune cât a mai rămas
+  const gen = S3.gen, list = list3D();
+  load3D = { total: list.length, done: 0, failed: 0 };
+  showLoad3D();
+  list.forEach((it) => spawn3D(it).then((ok) => {
+    if (gen !== S3.gen) return;
+    load3D.done++; if (ok === false) load3D.failed++;
+    showLoad3D();
+  }));
   select3D(null);
 
-  if (!sameSource) {
-    const m = Math.max(fx1 - fx0, fz1 - fz0), k = Math.max(1, 1.4 / (camera.aspect || 1.5)); // pe ecrane înguste, camera stă mai departe
-    camera.position.set(cx, (m * 0.72 + 1.5) * k, cz + (m * 0.55 + 1) * k);
-    controls.target.set(cx, 0.4, cz);
-  }
+  if (!sameSource) frameCamera(cx, cz, fx1 - fx0, fz1 - fz0);
   S3.built = S3.source;
 
   $('#srcPlan').classList.toggle('active', S3.source === 'plan');
@@ -1540,6 +1544,40 @@ function rebuild3D() {
     ? 'Click a piece to place it in your 3D home.'
     : 'Click a piece to place it in the 3D room.';
   updateControls();
+}
+
+// Așază camera astfel încât toată casa (lățime w pe x, lungime l pe z) să încapă în vedere, cât mai mare,
+// pe orice formă de ecran. Pe un ecran înalt, o casă lată e privită dinspre latura scurtă, ca să nu rămână o fâșie îngustă.
+function frameCamera(cx, cz, w, l) {
+  const ELEV = 0.92, FILL = 0.9; // unghiul de privire de sus (rad); cât din vedere poate ocupa casa
+  const side = (camera.aspect || 1.5) < 1 && w > l;
+  const dir = new T.Vector3(side ? Math.cos(ELEV) : 0, Math.sin(ELEV), side ? 0 : Math.cos(ELEV));
+  const target = new T.Vector3(cx, 0.4, cz), p = new T.Vector3();
+  const corners = [];
+  for (const x of [cx - w / 2, cx + w / 2]) for (const z of [cz - l / 2, cz + l / 2]) for (const y of [0, WALL_H]) corners.push([x, y, z]);
+  // pornim de aproape și ne depărtăm până când toate colțurile casei intră în vedere
+  let dist = Math.max(w, l) * 0.5;
+  for (let i = 0; i < 80; i++) {
+    camera.position.copy(target).addScaledVector(dir, dist);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const fits = corners.every(([x, y, z]) => { p.set(x, y, z).project(camera); return Math.abs(p.x) <= FILL && Math.abs(p.y) <= FILL; });
+    if (fits) break;
+    dist *= 1.05;
+  }
+  controls.target.copy(target);
+}
+
+// Numărătoarea de încărcare a mobilei, peste vederea 3D
+let load3D = { total: 0, done: 0, failed: 0 };
+function showLoad3D() {
+  const el = $('#load3d'), busy = load3D.done < load3D.total;
+  el.hidden = !busy;
+  if (busy) { el.textContent = `Loading furniture… ${load3D.done} of ${load3D.total}`; return; }
+  if (load3D.failed) {
+    toast(`${load3D.failed} ${load3D.failed === 1 ? 'piece' : 'pieces'} couldn't be loaded. Check your connection and reload.`);
+    load3D.failed = 0;
+  }
 }
 
 // ---- Mobila ----
@@ -1561,7 +1599,7 @@ function getModel(type) {
 async function spawn3D(it) {
   const gen = S3.gen;
   let root;
-  try { root = await getModel(it.type); } catch { return; }
+  try { root = await getModel(it.type); } catch { return false; } // false: piesa nu s-a putut încărca
   if (gen !== S3.gen || it.obj || !list3D().includes(it)) return;
   const g = new T.Group();
   g.add(root.clone());
