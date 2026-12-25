@@ -170,6 +170,72 @@ function setBtn(button, icon, text) {
 
 let mode = 'plan';
 
+// =====================================================================
+//  ANULARE (Undo)
+//  Trei „documente”: planul (și casa 3D făcută din el), poza și camera simplă 3D.
+//  Orice schimbare se termină cu o salvare; la fiecare salvare, starea dinainte
+//  intră în stiva documentului. Undo scoate ultima stare din stivă și o repune.
+// =====================================================================
+const HIST = { plan: { last: null, stack: [], at: 0, shape: '' }, foto: { last: null, stack: [], at: 0, shape: '' }, room: { last: null, stack: [], at: 0, shape: '' } };
+const UNDO_STEPS = 30;
+const snapshot = {
+  plan: () => JSON.stringify({ mpp: P.mpp, isDemo: P.isDemo, walls: P.walls, openings: P.openings, items: P.items }),
+  foto: () => JSON.stringify(S2.items),
+  room: () => JSON.stringify(S3.items),
+};
+// câte lucruri are documentul: mutările repezi (săgeți, alegerea culorii) nu schimbă forma și se adună într-un singur pas
+const shapeOf = {
+  plan: () => `${P.walls.length}/${P.openings.length}/${P.items.length}/${P.mpp}`,
+  foto: () => String(S2.items.length),
+  room: () => String(S3.items.length),
+};
+const currentDoc = () => (mode === 'foto' ? 'foto' : mode === 'plan' || S3.source === 'plan' ? 'plan' : 'room');
+
+// Chemată la fiecare salvare a unui document
+function remember(doc) {
+  const h = HIST[doc], now = snapshot[doc]();
+  if (h.last === null) { h.last = now; h.shape = shapeOf[doc](); return; }
+  if (now === h.last) return;
+  const t = Date.now(), shape = shapeOf[doc]();
+  const sameGesture = h.stack.length && t - h.at < 400 && shape === h.shape;
+  if (!sameGesture) { h.stack.push(h.last); if (h.stack.length > UNDO_STEPS) h.stack.shift(); }
+  h.at = t; h.shape = shape; h.last = now;
+  updateUndo();
+}
+// Pornește istoricul de la starea de acum (la deschidere și la încărcarea unui plan nou)
+function resetHistory(doc) {
+  const h = HIST[doc];
+  h.last = snapshot[doc](); h.shape = shapeOf[doc](); h.stack = [];
+  updateUndo();
+}
+function updateUndo() {
+  const empty = !HIST[currentDoc()].stack.length;
+  document.querySelectorAll('.undo-btn').forEach((b) => (b.disabled = empty));
+}
+function undo() {
+  const doc = currentDoc(), h = HIST[doc];
+  if (!h.stack.length) return;
+  h.last = h.stack.pop(); h.shape = '';
+  const state = JSON.parse(h.last);
+  if (doc === 'plan') {
+    Object.assign(P, { mpp: state.mpp, isDemo: state.isDemo, walls: state.walls, openings: state.openings, items: state.items, sel: null, chain: null, hover: null, calib: [] });
+    $('#scaleForm').hidden = true;
+    renderPlan(); savePlan();
+    if (S3.ready && mode === '3d') rebuild3D();
+  } else if (doc === 'foto') {
+    S2.items = state; S2.sel = null;
+    render2D(); save2D();
+  } else {
+    S3.items = state;
+    if (S3.ready) rebuild3D();
+    save3D();
+  }
+  h.shape = shapeOf[doc]();
+  updateUndo();
+  toast('Last change undone.');
+}
+document.querySelectorAll('.undo-btn').forEach((b) => (b.onclick = undo));
+
 // Pe telefon (ecran îngust) catalogul e un panou deschis de butonul „Add furniture”.
 const phoneQuery = matchMedia('(max-width: 760px)');
 const isPhone = () => phoneQuery.matches;
@@ -212,6 +278,7 @@ async function setPhoto(url, isDemo) {
 }
 
 function save2D() {
+  remember('foto');
   const ok = store('casamea-2d', {
     photo: S2.isDemo ? null : S2.photo,
     items: S2.items,
@@ -438,6 +505,7 @@ async function setPlanImage(url, natW, natH) {
 }
 
 function savePlan() {
+  remember('plan');
   const ok = store('casamea-plan', {
     img: P.isDemo ? null : P.img, natW: P.natW, natH: P.natH, mpp: P.mpp,
     walls: P.walls, openings: P.openings, items: P.items, isDemo: P.isDemo,
@@ -486,6 +554,7 @@ $('#planInput').addEventListener('change', async (e) => {
     setTool('select');
     renderPlan();
     savePlan();
+    resetHistory('plan'); // un plan nou: nu se poate anula înapoi spre planul vechi
     toast('Floor plan loaded. Press “Read plan with AI”, or set the scale and draw the walls.');
   } catch (err) {
     console.error(err);
@@ -1289,6 +1358,7 @@ async function setup3D() {
 
   const saved = recall('casamea-3d');
   if (saved) { S3.room = saved.room || S3.room; S3.items = migrateItems(saved.items); S3.style = PAL[saved.style] ? saved.style : 'scandi'; }
+  resetHistory('room');
   $('#roomW').value = S3.room.w;
   $('#roomL').value = S3.room.l;
   applyStyle(S3.style, true);
@@ -1501,7 +1571,7 @@ function select3D(it) {
   updateControls();
 }
 
-function save3D() { store('casamea-3d', { room: S3.room, items: S3.items, style: S3.style }); }
+function save3D() { remember('room'); store('casamea-3d', { room: S3.room, items: S3.items, style: S3.style }); }
 
 function setPointer(e) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -1878,6 +1948,7 @@ function updateControls() {
   document.body.classList.toggle('has-sel', !!sel);
   // mesajul scurt și capătul paginii se ridică deasupra barei
   document.documentElement.style.setProperty('--sel-h', sel ? bar.offsetHeight + 12 + 'px' : '0px');
+  updateUndo();
 }
 
 $('#colorPick').addEventListener('input', (e) => {
@@ -1995,6 +2066,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (mode === 'plan') deletePlan(); else if (mode === 'foto') delete2D(); else delete3D();
   }
@@ -2038,4 +2110,6 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#
   else await setPhoto(demoRoom(), true);
   S2.items = saved?.items || [];
   render2D();
+  resetHistory('plan');
+  resetHistory('foto');
 })();
