@@ -96,3 +96,21 @@ test('3D, camera simplă: are istoricul ei de anulare', async () => {
   assert.equal(await items(), 0);
   await context.close();
 });
+
+test('pe un dispozitiv fără WebGL, vederea 3D spune de ce e goală', async () => {
+  const { context, page } = await openApp(browser, server.url, DESKTOP, null, { with3D: true });
+  // dispozitiv fără grafică 3D: browserul nu dă niciun context WebGL
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/i.test(kind) ? null : real.call(this, kind, ...rest); };
+  });
+  await page.click('.tab[data-mode="3d"]');
+  await page.waitForSelector('#canvas3d .err', { timeout: 30000 });
+  assert.match(await page.textContent('#canvas3d .err'), /can't show the 3D view/i);
+  assert.equal(await page.locator('#canvas3d canvas').count(), 0);
+  assert.equal(await page.locator('#canvas3d .loading').count(), 0);
+  // restul aplicației merge mai departe
+  await page.click('.tab[data-mode="plan"]');
+  assert.ok(await page.locator('#planStage .pitem').count() > 0);
+  await context.close();
+});

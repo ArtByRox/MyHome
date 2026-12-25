@@ -1331,8 +1331,14 @@ async function setup3D() {
     box.innerHTML = '<p class="err">Couldn\'t load the 3D engine (Three.js). Check your internet connection and reload the page.</p>';
     return false;
   }
+  // un dispozitiv fără WebGL (sau cu el oprit) nu poate desena 3D: spunem asta, nu lăsăm vederea goală
+  try {
+    renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  } catch {
+    box.innerHTML = '<p class="err">This device or browser can\'t show the 3D view (WebGL is off or missing). The floor plan and photo modes still work. Try another browser or device for 3D.</p>';
+    return false;
+  }
   box.querySelector('.loading')?.remove();
-  renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // limitat, pentru calculatoare slabe
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
