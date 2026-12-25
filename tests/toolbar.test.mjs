@@ -97,3 +97,16 @@ test('telefon: mesajul scurt nu e acoperit de bara piesei alese', async () => {
   assert.ok(boxes.toast.bottom <= boxes.bar.top, `mesajul (${Math.round(boxes.toast.bottom)}) e deasupra barei (${Math.round(boxes.bar.top)})`);
   await context.close();
 });
+
+test('la trecerea în 3D, bara piesei alese pe poză dispare imediat, nu rămâne cât se încarcă vederea', async () => {
+  const { context, page } = await openApp(browser, server.url, DESKTOP);
+  // motorul 3D nu răspunde deloc: vederea rămâne la „Loading 3D view…"
+  await context.route(/cdn\.jsdelivr\.net/, () => {});
+  await page.click('.tab[data-mode="foto"]');
+  await page.click('#items .cat-item >> nth=0');
+  assert.equal(await page.isVisible('#selBar'), true);
+  await page.click('.tab[data-mode="3d"]');
+  await page.waitForTimeout(300);
+  assert.equal(await page.isVisible('#selBar'), false, 'bara piesei de pe poză a rămas pe ecran în 3D');
+  await context.close();
+});

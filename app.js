@@ -2107,6 +2107,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
     if (mode !== '3d' && S3.walk) exitWalk();
     renderCatalog();
     if (mode === 'plan') renderPlan();
+    updateControls(); // imediat: bara piesei alese în alt mod nu rămâne pe ecran cât se încarcă vederea 3D
     if (mode === '3d' && (await init3D())) { resize3D(); rebuild3D(); }
     updateControls();
   };
