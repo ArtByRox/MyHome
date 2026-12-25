@@ -165,6 +165,12 @@ function recall(key) {
 
 let mode = 'plan';
 
+// Pe telefon (ecran îngust) catalogul e un panou deschis de butonul „Add furniture”.
+const phoneQuery = matchMedia('(max-width: 760px)');
+const isPhone = () => phoneQuery.matches;
+// De unde se adaugă mobila, cum o vede omul pe ecranul lui.
+const fromCatalog = () => (isPhone() ? 'with “+ Add furniture”' : 'from the left');
+
 // =====================================================================
 // 2. MODUL „PE POZA TA” (2D)
 // =====================================================================
@@ -287,6 +293,7 @@ function add2D(type) {
   S2.sel = it;
   render2D();
   save2D();
+  return true;
 }
 
 function delete2D() {
@@ -312,7 +319,7 @@ $('#photoInput').addEventListener('change', async (e) => {
     cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
     await setPhoto(cv.toDataURL('image/jpeg', 0.85), false);
     save2D();
-    toast('Photo uploaded. Now add furniture from the left.');
+    toast('Photo uploaded. Now add furniture ' + fromCatalog() + '.');
   } catch {
     toast("Couldn't read the photo. Try a JPG or PNG file.");
   } finally {
@@ -527,13 +534,13 @@ function updatePlanHint() {
   } else if (!P.mpp) {
     h = 'Step 1: press “🤖 Read plan with AI”, or “📏 Set scale” to draw the walls yourself.';
   } else if (P.isDemo) {
-    h = 'Sample floor plan (scale already set). Upload your own plan or add furniture from the left.';
+    h = 'Sample floor plan (scale already set). Upload your own plan or add furniture ' + fromCatalog() + '.';
   } else if (!P.walls.length) {
     h = 'Step 2: “✏️ Draw walls” so the house appears in 3D. Then add doors, windows and furniture.';
   } else if (!P.openings.length) {
     h = 'Step 3: add 🚪 doors and 🪟 windows on the walls, so you can walk through the house in 3D.';
   } else {
-    h = 'Add furniture from the left. Every piece is shown at its real size.';
+    h = 'Add furniture ' + fromCatalog() + '. Every piece is shown at its real size.';
   }
   $('#planHint').textContent = h;
   $('#scaleInfo').textContent = P.mpp ? `Plan size ≈ ${planW().toFixed(1)} × ${planH().toFixed(1)} m` : 'Scale not set';
@@ -1071,12 +1078,13 @@ function dragPlan(e, it, el) {
 }
 
 function addPlan(type) {
-  if (!P.mpp) { toast('Set the floor plan scale first.'); setTool('scale'); return; }
+  if (!P.mpp) { toast('Set the floor plan scale first.'); setTool('scale'); return false; }
   const it = { type, u: clamp(0.5 + rand(-0.05, 0.05), 0, 1), v: clamp(0.5 + rand(-0.05, 0.05), 0, 1), rot: 0, y: KC.items[type].wallY || 0 };
   P.items.push(it);
   P.sel = it;
   renderPlan();
   savePlan();
+  return true;
 }
 
 function deletePlan() {
@@ -1555,7 +1563,7 @@ function onDown3D(e) {
 }
 
 async function add3D(type) {
-  if (!(await init3D())) return;
+  if (!(await init3D())) return false;
   const d = KC.items[type];
   const it = { type, rot: 0, y: d.wallY || 0 };
   const t = controls.target;
@@ -1569,6 +1577,7 @@ async function add3D(type) {
   }
   select3D(it);
   saveActive();
+  return true;
 }
 
 function delete3D() {
@@ -1869,6 +1878,40 @@ $('#colorPick').addEventListener('input', (e) => {
 
 // Catalogul din stânga: pe poză piesele desenate, în plan și în 3D modelele Kenney, pe categorii
 const itemsBox = $('#items');
+// ---- Catalogul ca panou, pe telefon ----
+const catalogEl = $('#catalog');
+function openCatalog() {
+  catalogEl.classList.add('open');
+  $('#btnCatalog').setAttribute('aria-expanded', 'true');
+  $('#catalogClose').focus();
+}
+function closeCatalog(returnFocus = true) {
+  if (!catalogEl.classList.contains('open')) return;
+  catalogEl.classList.remove('open');
+  $('#btnCatalog').setAttribute('aria-expanded', 'false');
+  if (returnFocus && isPhone()) $('#btnCatalog').focus({ preventScroll: true });
+}
+$('#btnCatalog').onclick = () => (catalogEl.classList.contains('open') ? closeCatalog() : openCatalog());
+$('#catalogClose').onclick = () => closeCatalog();
+$('#catalogBackdrop').onclick = () => closeCatalog();
+// ecranul s-a lărgit sau s-a îngustat: catalogul revine la locul lui, iar textele de ajutor se potrivesc
+phoneQuery.addEventListener('change', () => { closeCatalog(false); updatePlanHint(); });
+
+// Aduce piesa aleasă la mijlocul ecranului (pe telefon planul poate fi mai jos, iar mesajul scurt stă jos)
+function showSelected() {
+  const el = mode === 'plan' ? planStage.querySelector('.pitem.selected') : mode === 'foto' ? stage.querySelector('.item.selected') : $('#canvas3d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+}
+
+// Alegerea unei piese din catalog. Pe telefon panoul se închide, piesa e adusă în față și un mesaj scurt o confirmă.
+async function pick(add, name) {
+  const phone = isPhone();
+  if (phone) closeCatalog();
+  const added = await add();
+  if (phone && added) { toast(name + ' added'); showSelected(); }
+}
+
 let catTab = 0;
 function renderCatalog() {
   itemsBox.textContent = '';
@@ -1881,7 +1924,7 @@ function renderCatalog() {
       b.className = 'cat-item';
       b.title = `${TOP[type].size[0]} × ${TOP[type].size[1]} m`;
       b.innerHTML = `<img src="${svgURL(type, d.color)}" alt=""><span>${d.name}</span>`;
-      b.onclick = () => add2D(type);
+      b.onclick = () => pick(() => add2D(type), d.name);
       itemsBox.appendChild(b);
     }
     return;
@@ -1904,7 +1947,7 @@ function renderCatalog() {
     const span = document.createElement('span');
     span.textContent = d.name;
     b.append(img, span);
-    b.onclick = () => (mode === 'plan' ? addPlan(type) : add3D(type));
+    b.onclick = () => pick(() => (mode === 'plan' ? addPlan(type) : add3D(type)), d.name);
     itemsBox.appendChild(b);
   }
 }
@@ -1917,6 +1960,7 @@ const HINTS = {
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.onclick = async () => {
     mode = tab.dataset.mode;
+    closeCatalog(false);
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
     $('#planView').classList.toggle('active', mode === 'plan');
     $('#fotoView').classList.toggle('active', mode === 'foto');
@@ -1932,6 +1976,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
 
 // Taste rapide: Delete/Backspace = șterge, R = rotește, Esc = termină peretele / renunță
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && catalogEl.classList.contains('open')) { closeCatalog(); return; }
   if (e.key === 'Escape' && mode === 'plan') {
     if (P.tool === 'wall' && P.chain) { P.chain = null; P.hover = null; renderWalls(); } else setTool('select');
     return;

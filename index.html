@@ -28,15 +28,23 @@
   <main>
     <!-- Furniture catalogue (shared by all modes) -->
     <aside id="catalog">
-      <h2>Furniture</h2>
-      <p class="hint" id="catalogHint">Click a piece to place it on the plan at real size.</p>
-      <div id="catTabs" class="cat-tabs" hidden></div>
-      <div id="items" class="grid"></div>
+      <!-- On phones the furniture list is a panel that this button opens over the plan -->
+      <button class="btn primary" id="btnCatalog" aria-expanded="false" aria-controls="catalogSheet">+ Add furniture</button>
+      <div id="catalogSheet">
+        <div class="sheet-head">
+          <h2>Furniture</h2>
+          <button class="btn" id="catalogClose">Close</button>
+        </div>
+        <p class="hint" id="catalogHint">Click a piece to place it on the plan at real size.</p>
+        <div id="catTabs" class="cat-tabs" hidden></div>
+        <div id="items" class="grid"></div>
+      </div>
       <label class="color-row">
         Colour of selected piece
         <input type="color" id="colorPick" value="#5b7c99" disabled>
       </label>
     </aside>
+    <div id="catalogBackdrop"></div>
 
     <!-- MODE 1: floor plan, seen from above, at real scale -->
     <section id="planView" class="view active">

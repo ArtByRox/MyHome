@@ -76,6 +76,8 @@ main {
 .cat-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 #catalog .grid { max-height: calc(100vh - 260px); overflow-y: auto; }
 .color-row[hidden] { display: none; }
+/* butonul, antetul și fundalul panoului există doar pe telefon (vezi „Telefon”) */
+#btnCatalog, #catalogClose, #catalogBackdrop { display: none; }
 .color-row {
   display: flex; align-items: center; justify-content: space-between;
   margin-top: 14px; font-size: 13px; gap: 8px;
@@ -208,9 +210,34 @@ main {
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; padding: 10px; }
   .grid { grid-template-columns: repeat(4, 1fr); }
-  #catalog .grid { max-height: 220px; }
+  /* Catalogul: un buton în pagină; lista se deschide ca panou de jos, peste plan */
+  #catalog { background: none; border: 0; padding: 0; }
+  #btnCatalog { display: flex; justify-content: center; width: 100%; }
+  #catalogSheet { display: none; }
+  #catalog.open #catalogSheet {
+    display: block;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 16;
+    max-height: 78vh; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--panel); border-radius: 16px 16px 0 0;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 30px rgba(0,0,0,.18);
+  }
+  #catalog.open + #catalogBackdrop { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(43,38,34,.45); }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  #catalogClose { display: inline-flex; }
+  #catalog .grid { max-height: none; }
+  .color-row { margin-top: 10px; }
   .cat-item img { height: 30px; }
   #stage { width: 100%; }
   #canvas3d { height: 60vh; }
 }
 .field input[type="checkbox"] { width: auto; padding: 0; }
+
+/* ---- Ecrane cu atingere: tot ce se apasă are cel puțin 44 px ---- */
+@media (pointer: coarse) {
+  .btn, .btn.small, .tab, .cat-tabs button, .seg button { min-height: 44px; }
+  .field { min-height: 44px; }
+  .field input, .infobar input { min-height: 44px; }
+  .field input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
+  .color-row input { width: 56px; height: 44px; }
+}
