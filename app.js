@@ -163,6 +163,11 @@ function recall(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
 
+// Pune pe un buton pictograma (simbol din index.html) și textul
+function setBtn(button, icon, text) {
+  button.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${icon}"/></svg><span class="lbl">${text}</span>`;
+}
+
 let mode = 'plan';
 
 // Pe telefon (ecran îngust) catalogul e un panou deschis de butonul „Add furniture”.
@@ -481,7 +486,7 @@ $('#planInput').addEventListener('change', async (e) => {
     setTool('select');
     renderPlan();
     savePlan();
-    toast('Floor plan loaded. Press 🤖 Read plan with AI, or set the scale and draw the walls.');
+    toast('Floor plan loaded. Press “Read plan with AI”, or set the scale and draw the walls.');
   } catch (err) {
     console.error(err);
     toast("Couldn't read the file. Try JPG, PNG or PDF.");
@@ -520,29 +525,33 @@ for (const kind of ['door', 'window']) {
 function updatePlanHint() {
   let h;
   if (P.tool === 'scale') {
-    h = P.calib.length === 0 ? '📏 Click one end of a wall (or dimension line) whose length you know.'
-      : P.calib.length === 1 ? '📏 Now click the other end.'
-      : '📏 Type the real length and press OK.';
+    h = P.calib.length === 0 ? 'Click one end of a wall (or dimension line) whose length you know.'
+      : P.calib.length === 1 ? 'Now click the other end.'
+      : 'Type the real length and press OK.';
   } else if (P.tool === 'wall') {
-    h = '✏️ Click at every corner. Nearly straight lines straighten themselves. Double-click or Esc = done.';
+    h = 'Click at every corner. Nearly straight lines straighten themselves. Double-click or Esc = done.';
   } else if (P.tool === 'erase') {
-    h = '✂️ Click a wall to remove it (its doors and windows go too).';
+    h = 'Click a wall to remove it (its doors and windows go too).';
   } else if (P.tool === 'door') {
-    h = '🚪 Click on a wall to put a 0.9 m door there. Click a door again to remove it.';
+    h = 'Click on a wall to put a 0.9 m door there. Click a door again to remove it.';
   } else if (P.tool === 'window') {
-    h = '🪟 Click on a wall to put a 1.2 m window there. Click a window again to remove it.';
+    h = 'Click on a wall to put a 1.2 m window there. Click a window again to remove it.';
   } else if (!P.mpp) {
-    h = 'Step 1: press “🤖 Read plan with AI”, or “📏 Set scale” to draw the walls yourself.';
+    h = 'Step 1: press “Read plan with AI”, or “Set scale” to draw the walls yourself.';
   } else if (P.isDemo) {
     h = 'Sample floor plan (scale already set). Upload your own plan or add furniture ' + fromCatalog() + '.';
   } else if (!P.walls.length) {
-    h = 'Step 2: “✏️ Draw walls” so the house appears in 3D. Then add doors, windows and furniture.';
+    h = 'Step 2: “Draw walls” so the house appears in 3D. Then add doors, windows and furniture.';
   } else if (!P.openings.length) {
-    h = 'Step 3: add 🚪 doors and 🪟 windows on the walls, so you can walk through the house in 3D.';
+    h = 'Step 3: add doors and windows on the walls, so you can walk through the house in 3D.';
   } else {
     h = 'Add furniture ' + fromCatalog() + '. Every piece is shown at its real size.';
   }
   $('#planHint').textContent = h;
+  const own = !P.isDemo && !!P.mpp;
+  $('#btnUploadPlan').classList.toggle('primary', !own);
+  $('#btnPlan3d').classList.toggle('primary', own);
+  $('#btnPlan3d').classList.toggle('outline', !own);
   $('#scaleInfo').textContent = P.mpp ? `Plan size ≈ ${planW().toFixed(1)} × ${planH().toFixed(1)} m` : 'Scale not set';
 }
 
@@ -680,12 +689,6 @@ function applyScale() {
 $('#scaleOk').onclick = applyScale;
 $('#scaleLen').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyScale(); });
 $('#scaleCancel').onclick = () => setTool('select');
-$('#btnUndoWall').onclick = () => {
-  if (!P.walls.length) return;
-  const gone = P.walls.length - 1;
-  P.walls.pop(); P.openings = P.openings.filter((o) => o.w !== gone);
-  P.chain = null; renderWalls(); savePlan(); updatePlanHint();
-};
 
 // ---- Citirea automată a planului cu AI ----
 // Adresa serverului care citește planurile (Cloudflare Worker, vezi worker/README.md).
@@ -946,7 +949,7 @@ function applyAIPlan(plan, img) {
   savePlan();
   const doors = openings.filter((o) => o.kind === 'door').length;
   toast(`Found ${walls.length} walls, ${doors} doors and ${openings.length - doors} windows`
-    + (P.mpp ? '' : '. Set the scale with 📏 so sizes are right') + '. Check them and fix what is wrong.');
+    + (P.mpp ? '' : '. Press “Set scale” so sizes are right') + '. Check them and fix what is wrong.');
   return { ok: true };
 }
 
@@ -961,7 +964,7 @@ async function readPlanWithAI() {
   }
   aiArmed = false;
   const btn = $('#btnAI');
-  btn.disabled = true; btn.textContent = '🤖 Reading the plan…';
+  btn.disabled = true; setBtn(btn, 'ai', 'Reading the plan…');
   try {
     const img = await loadImg(P.img);
     let plan = null, aiError = '';
@@ -978,12 +981,12 @@ async function readPlanWithAI() {
       } catch { aiError = "Couldn't reach the plan reader."; }
     }
     const r = applyAIPlan(plan, img);
-    if (!r.ok) throw new Error(aiError || 'No clear walls were found on this plan. Draw them with ✏️, or try a sharper image.');
-    if (aiError) setTimeout(() => toast(aiError + ' The walls come from the drawing; set the scale with 📏.'), 2700);
+    if (!r.ok) throw new Error(aiError || 'No clear walls were found on this plan. Draw them with “Draw walls”, or try a sharper image.');
+    if (aiError) setTimeout(() => toast(aiError + ' The walls come from the drawing; press “Set scale” next.'), 2700);
   } catch (e) {
     toast(e.message || "Couldn't read the plan.");
   } finally {
-    btn.disabled = false; btn.textContent = '🤖 Read plan with AI';
+    btn.disabled = false; setBtn(btn, 'ai', 'Read plan with AI');
   }
 }
 $('#btnAI').onclick = readPlanWithAI;
@@ -1758,7 +1761,7 @@ function enterWalk() {
   controls.enabled = false;
   ceiling.visible = !$('#lowWalls').checked;
   $('#btnWalk').classList.add('active');
-  $('#btnWalk').textContent = '✋ Stop walking';
+  setBtn($('#btnWalk'), 'stop', 'Stop walking');
   $('#joy').hidden = !matchMedia('(pointer:coarse)').matches;
   toast(matchMedia('(pointer:coarse)').matches ? 'Move with the stick · drag to look around' : 'Arrow keys or WASD to move · drag to look · Esc to stop');
   updateControls();
@@ -1774,7 +1777,7 @@ function exitWalk() {
   controls.enabled = true;
   if (ceiling) ceiling.visible = false;
   $('#btnWalk').classList.remove('active');
-  $('#btnWalk').textContent = '🚶 Walk inside';
+  setBtn($('#btnWalk'), 'walk', 'Walk inside');
   $('#joy').hidden = true;
   updateControls();
 }
@@ -1818,7 +1821,7 @@ $('#btnWalk').onclick = () => (S3.walk ? exitWalk() : enterWalk());
 $('#btnEvening').onclick = () => {
   S3.eveTarget = S3.eveTarget ? 0 : 1;
   $('#btnEvening').classList.toggle('active', !!S3.eveTarget);
-  $('#btnEvening').textContent = S3.eveTarget ? '☀️ Day' : '🌙 Evening';
+  setBtn($('#btnEvening'), S3.eveTarget ? 'sun' : 'moon', S3.eveTarget ? 'Day' : 'Evening');
   refreshLamps();
 };
 
@@ -1862,9 +1865,19 @@ function updateControls() {
   ['#btnDelete3d', '#btnRotate3d'].forEach((s) => ($(s).disabled = !S3.sel || !!S3.walk));
   ['#btnDeletePlan', '#btnRotatePlan'].forEach((s) => ($(s).disabled = !P.sel));
   // culoarea se alege doar pe poză; în plan și în 3D culorile vin din stilul ales
-  $('.color-row').hidden = mode !== 'foto';
   $('#colorPick').disabled = !S2.sel;
   if (S2.sel) $('#colorPick').value = S2.sel.color;
+  // bara piesei alese: numele piesei și acțiunile modului curent
+  const sel = mode === 'plan' ? P.sel : mode === 'foto' ? S2.sel : S3.walk ? null : S3.sel;
+  const bar = $('#selBar');
+  bar.hidden = !sel;
+  if (sel) {
+    $('#selName').textContent = mode === 'foto' ? CATALOG[sel.type].name : kName(sel.type);
+    bar.querySelectorAll('.sel-group').forEach((g) => (g.hidden = g.dataset.mode !== mode));
+  }
+  document.body.classList.toggle('has-sel', !!sel);
+  // mesajul scurt și capătul paginii se ridică deasupra barei
+  document.documentElement.style.setProperty('--sel-h', sel ? bar.offsetHeight + 12 + 'px' : '0px');
 }
 
 $('#colorPick').addEventListener('input', (e) => {

@@ -3,8 +3,9 @@
   --bg: #f6f3ee;
   --panel: #ffffff;
   --ink: #2b2622;
-  --muted: #7a7068;
-  --accent: #b5643c;      /* teracotă */
+  --muted: #6b6159;
+  --accent: #a65832;      /* teracotă: textul alb de pe ea are contrast 5,2:1 */
+  --accent-ink: #8f4a28;  /* teracotă pentru text pe fundal deschis */
   --accent-soft: #f3e3d9;
   --line: #e4ddd3;
   --danger: #b3412f;
@@ -31,7 +32,11 @@ header {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-.logo { font-weight: 700; font-size: 20px; }
+.logo { font-weight: 700; font-size: 20px; display: flex; align-items: center; gap: 6px; }
+.logo .ic { width: 22px; height: 22px; color: var(--accent); }
+/* pictogramele: simboluri SVG din index.html, în culoarea textului */
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .logo small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 4px; }
 
 .tabs { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 999px; }
@@ -75,19 +80,33 @@ main {
 }
 .cat-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 #catalog .grid { max-height: calc(100vh - 260px); overflow-y: auto; }
-.color-row[hidden] { display: none; }
 /* butonul, antetul și fundalul panoului există doar pe telefon (vezi „Telefon”) */
 #btnCatalog, #catalogClose, #catalogBackdrop { display: none; }
-.color-row {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-top: 14px; font-size: 13px; gap: 8px;
-}
-.color-row input { width: 44px; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: #fff; }
 
 /* ---- Bara de unelte ---- */
 .view { display: none; min-width: 0; }
 .view.active { display: block; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+/* grupuri de unelte, în ordinea lucrului: Plan, Walls, Result */
+#planView .toolbar { gap: 8px 18px; }
+.tool-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.group-name { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+/* ---- Bara piesei alese: apare doar cât e aleasă o piesă, plutind jos, ca planul să nu se miște ---- */
+#selBar {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 14;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  width: max-content; max-width: calc(100vw - 20px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.16);
+}
+#selBar[hidden], .sel-group[hidden] { display: none; }
+#selName { font-size: 14px; font-weight: 600; padding: 0 4px; }
+.sel-group { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.color-pick { display: inline-flex; }
+.color-pick input { width: 44px; height: 35px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+.color-pick input:disabled { opacity: .45; cursor: default; }
+body.has-sel main { padding-bottom: calc(16px + var(--sel-h, 0px)); }
 .btn {
   display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--line); background: var(--panel); color: var(--ink);
@@ -130,8 +149,8 @@ main {
 
 /* ---- Planul casei ---- */
 .btn.small { padding: 5px 10px; font-size: 13px; }
-.btn.outline { border-color: var(--accent); color: var(--accent); }
-.btn.tool.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.btn.outline { border-color: var(--accent); color: var(--accent-ink); }
+.btn.tool.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .infobar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
   background: var(--accent-soft); border-radius: 10px; padding: 8px 12px;
@@ -202,7 +221,7 @@ main {
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
 #toast {
-  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: calc(20px + var(--sel-h, 0px)); left: 50%; transform: translateX(-50%);
   background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20;
 }
 
@@ -226,7 +245,14 @@ main {
   .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   #catalogClose { display: inline-flex; }
   #catalog .grid { max-height: none; }
-  .color-row { margin-top: 10px; }
+  /* Modul plan: trei rânduri compacte, cu pictograma deasupra numelui */
+  #planView .toolbar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+  #planView .tool-group { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  #planView .tool-group[aria-label="Result"] { grid-column: span 8; }
+  #planView .undo-btn { grid-column: span 4; }
+  #planView .group-name { display: none; }
+  #planView .toolbar .btn { flex-direction: column; justify-content: center; gap: 3px; padding: 6px 4px; font-size: 12px; line-height: 1.15; text-align: center; }
+  #planView .toolbar .ic { width: 18px; height: 18px; }
   .cat-item img { height: 30px; }
   #stage { width: 100%; }
   #canvas3d { height: 60vh; }
@@ -239,5 +265,5 @@ main {
   .field { min-height: 44px; }
   .field input, .infobar input { min-height: 44px; }
   .field input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
-  .color-row input { width: 56px; height: 44px; }
+  .color-pick input { width: 56px; height: 44px; }
 }
