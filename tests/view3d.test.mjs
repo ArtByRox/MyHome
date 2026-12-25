@@ -10,6 +10,11 @@ after(async () => { await browser?.close(); await server?.close(); });
 const open3D = async (device, slowModels = 0) => {
   const { context, page } = await openApp(browser, server.url, device, null, { with3D: true });
   if (slowModels) await context.route('**/*.glb', async (route) => { await new Promise((r) => setTimeout(r, slowModels)); await route.continue(); });
+  // ține minte tot ce a arătat eticheta de încărcare (pe un calculator lent poate apărea doar o clipă)
+  await page.evaluate(() => {
+    const el = document.querySelector('#load3d'); window.__loadSeen = [];
+    new MutationObserver(() => { if (!el.hidden) window.__loadSeen.push(el.textContent); }).observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+  });
   await page.click('.tab[data-mode="3d"]');
   await page.waitForSelector('#canvas3d canvas', { timeout: 30000 });
   return { context, page };
@@ -34,8 +39,12 @@ const houseBox = (page) => page.evaluate(() => {
 
 test('cât se încarcă mobila apare „Loading furniture…" cu numărătoare, apoi dispare', async () => {
   const { context, page } = await open3D(DESKTOP, 500);
-  // apare, vizibil, cu numărătoare (așteptarea de mai jos e chiar verificarea)
-  await page.waitForFunction(() => /^Loading furniture… \d+ of \d+$/.test(document.querySelector('#load3d')?.textContent || '') && !document.querySelector('#load3d').hidden, null, { timeout: 30000 });
+  await furnished(page);
+  const seen = await page.evaluate(() => window.__loadSeen);
+  assert.ok(seen.length > 0, 'eticheta de încărcare nu a apărut deloc');
+  assert.ok(seen.every((t) => /^Loading furniture… \d+ of \d+$/.test(t)), `text neașteptat: ${seen.join(' | ')}`);
+  const counts = seen.map((t) => Number(t.match(/… (\d+) of/)[1]));
+  assert.ok(counts.at(-1) > counts[0], `numărătoarea nu înaintează: ${counts.join(',')}`);
   await furnished(page);
   assert.equal(await page.isVisible('#load3d'), false);
   await context.close();
